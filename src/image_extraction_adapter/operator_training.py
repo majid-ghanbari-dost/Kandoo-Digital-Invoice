@@ -194,7 +194,9 @@ def build_operator_training_report(
     Each sample is ``(capture_folder, evidence_dir, labels_json)``. Captures,
     evidence and labels must stay outside the application/repository. The E-05
     layout bank is deliberately built from direct observations and therefore
-    does not need the E-03 test kit or Canonical fixture sidecars.
+    does not need the E-03 test kit or Canonical fixture sidecars. Reviewed
+    capture pages are recorded as template provenance (``image`` + ``sha256``)
+    so the trained Glyph bank stays usable under the evaluation leakage guard.
     """
     if not samples:
         raise ValueError("at least one operator-reviewed capture sample is required")
@@ -258,6 +260,22 @@ def build_operator_training_report(
             _safe_crop(evidence_root, entry["crop_file"])
 
         page_by_index = {page.page_index: page for page in capture.pages}
+        # E-70 provenance: every reviewed source page is recorded on the Glyph
+        # template set so the trained bank can prove non-leakage for later
+        # evaluation runs (extract_pipeline_v0(..., evaluation=True) fails
+        # closed without these records) and so any training page is refused as
+        # an evaluation image.
+        known_sources = {
+            (str(record.get("image") or ""), str(record.get("sha256") or ""))
+            for record in templates.provenance
+            if isinstance(record, dict)
+        }
+        for page in capture.pages:
+            source_record = {"image": str(page.path), "sha256": page.sha256}
+            key = (source_record["image"], source_record["sha256"])
+            if key not in known_sources:
+                templates.provenance.append(source_record)
+                known_sources.add(key)
         for page_index, page_items in sorted(evidence_by_page.items()):
             capture_page = page_by_index.get(page_index)
             if capture_page is None or any(
