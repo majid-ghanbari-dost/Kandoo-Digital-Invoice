@@ -1,0 +1,1 @@
+- **E-70 BLOCKED:** no eligible operator-confirmed first-invoice labels are available; the E-70 regression uses synthetic answers only. Required publication to Kandoo `main` remains blocked by this repo-scoped token (see `Q-PYB-01.md`).

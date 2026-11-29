@@ -55,6 +55,66 @@ def test_zero_byte_spl_png_and_report_fail_closed(tmp_path):
     assert "EMPTY_REPORT" in _codes(empty_report)
 
 
+@pytest.mark.parametrize(
+    ("artifact_name", "expected_code"),
+    (
+        ("capture.spl", "INVALID_SPL"),
+        ("page1.png", "INVALID_PNG"),
+        ("Report.txt", "INVALID_REPORT"),
+    ),
+)
+def test_symlinked_capture_artifacts_are_not_followed_or_added_to_review(
+    tmp_path, monkeypatch, artifact_name, expected_code
+):
+    folder = _job(tmp_path / "capture")
+    artifact = folder / artifact_name
+    external_target = tmp_path / f"outside-{artifact_name.replace('.', '-')}"
+    if artifact_name == "capture.spl":
+        external_target.write_bytes(b"SYNTHETIC EXTERNAL SPL TARGET SENTINEL")
+    elif artifact_name == "page1.png":
+        external_target.write_bytes(artifact.read_bytes())
+    else:
+        external_target.write_text(
+            "Spool job ID: SYNTHETIC-EXTERNAL-REPORT-SENTINEL\nPage count: 1\n",
+            encoding="utf-8",
+        )
+    artifact.unlink()
+    try:
+        artifact.symlink_to(external_target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"file symlinks are unavailable in this environment: {exc}")
+
+    extraction_calls = []
+
+    def must_not_extract(*_args, **_kwargs):
+        extraction_calls.append(True)
+        raise AssertionError("symlinked capture artifact reached numeric extraction")
+
+    monkeypatch.setattr(capture_folder_adapter, "extract_pipeline_v0", must_not_extract)
+    evidence_dir = tmp_path / f"blocked-review-{artifact_name.replace('.', '-')}"
+    result = extract_capture_folder(folder, review_evidence_dir=evidence_dir)
+
+    assert result["status"] == "BLOCKED"
+    assert expected_code in {error["code"] for error in result["errors"]}
+    assert result["accuracy"]["status"] == "NOT_SCORED"
+    assert extraction_calls == []
+
+    document = json.loads((evidence_dir / "review-evidence-v1.json").read_text(encoding="utf-8"))
+    queue = (evidence_dir / "review-queue.html").read_text(encoding="utf-8")
+    serialized = json.dumps(result, ensure_ascii=False) + json.dumps(document, ensure_ascii=False) + queue
+    assert external_target.name not in serialized
+    assert "SYNTHETIC EXTERNAL SPL TARGET SENTINEL" not in serialized
+    assert "SYNTHETIC-EXTERNAL-REPORT-SENTINEL" not in serialized
+    if artifact_name == "page1.png":
+        assert document["items"] == []
+        assert "No readable page image was available" in queue
+        assert "data:image/png;base64," not in queue
+    else:
+        assert document["items"]
+        assert all(item["status"] == "BLOCKED" for item in document["items"])
+        assert all(item["value"] == "" for item in document["items"])
+
+
 def test_blocked_capture_still_creates_picture_only_review_items_without_extraction(tmp_path, monkeypatch):
     folder = _job(tmp_path / "Job_2", "PRIVATE-E73-SPOOL-SENTINEL")
     first_spl = (folder / "capture.spl").read_bytes()
