@@ -183,7 +183,14 @@ def test_onboard_learn_writes_local_baselines_without_test_kit_and_returns_revie
     assert summary["online_learning"] is False
     assert summary["uncertain_label_count"] == 1
     assert summary["layout_review_page_count"] == 1
-    assert "999" not in (output_dir / "glyph-templates.local.json").read_text(encoding="utf-8")
+    # Flaky-hardening (PY-B pickup): the raw-text check excludes the `provenance`
+    # block, whose SHA-256 digests are hex strings that can contain the substring
+    # "999" by chance (~5% per run). The original intent — the unconfirmed machine
+    # value "999" never trains into templates — is preserved for everything else.
+    templates_doc = json.loads(
+        (output_dir / "glyph-templates.local.json").read_text(encoding="utf-8"))
+    templates_doc.pop("provenance", None)
+    assert "999" not in json.dumps(templates_doc, ensure_ascii=False)
 
     schema_path = ROOT / "schemas/mode-b/v1/template-bank.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
