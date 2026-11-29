@@ -1,0 +1,82 @@
+"""Symlink edge regressions for capture-folder intake (PY-B ANY-AGENT hardening).
+
+Pair review of PR #24 (tests/test_e73_capture_robustness.py) verified its three
+canonical-artifact symlink claims and probed two edges the file did not pin.
+This module freezes the observed, fail-safe behavior of those edges:
+
+1. a symlinked EXTRA file is listed by name only — its target is never read,
+   never serialized, and its target name never leaks into results/evidence;
+2. a mixed folder (real page1 + symlinked page2) is blocked BEFORE extraction
+   runs at all, with ``INVALID_PNG``, and the outside image is never embedded.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import image_extraction_adapter.capture_folder as capture_folder_adapter
+from image_extraction_adapter.capture_folder import extract_capture_folder
+
+
+def _job(folder: Path, page_count: int = 2) -> Path:
+    folder.mkdir(parents=True)
+    (folder / "capture.spl").write_bytes(b"SYNTHETIC SPL envelope\n")
+    (folder / "Report.txt").write_text(
+        f"Spool job ID: synthetic-edges-{folder.name}\nPage count: {page_count}\n",
+        encoding="utf-8", newline="\n")
+    for index in range(1, page_count + 1):
+        Image.new("RGB", (32, 24), "white").save(folder / f"page{index}.png", format="PNG")
+    return folder
+
+
+def test_symlinked_extra_file_is_name_only_and_never_followed(tmp_path):
+    folder = _job(tmp_path / "extra-symlink", page_count=1)
+    outside = tmp_path / "outside-secret.txt"
+    outside.write_text("EXTRA-OUTSIDE-SENTINEL", encoding="utf-8")
+    (folder / "notes.txt").symlink_to(outside)
+
+    output = tmp_path / "ev-extra"
+    result = extract_capture_folder(folder, review_evidence_dir=output)
+
+    # The extra is listed by its own name; the symlink target is an unparsed,
+    # unreferenced black box (content and target name stay outside everything).
+    assert result["artifacts"]["extra_files"] == ["notes.txt"]
+    assert outside.name not in json.dumps(result, ensure_ascii=False)
+    for evidence_file in ("review-evidence-v1.json", "review-queue.html"):
+        text = (output / evidence_file).read_text(encoding="utf-8")
+        assert "EXTRA-OUTSIDE-SENTINEL" not in text
+        assert outside.name not in text
+
+
+def test_mixed_real_and_symlinked_pages_block_before_extraction(tmp_path, monkeypatch):
+    folder = _job(tmp_path / "mixed-pages", page_count=2)
+    outside_png = tmp_path / "outside-page.png"
+    Image.new("RGB", (32, 24), "black").save(outside_png, format="PNG")
+    (folder / "page2.png").unlink()
+    (folder / "page2.png").symlink_to(outside_png)
+
+    extraction_calls: list[bool] = []
+
+    def must_not_extract(*_args, **_kwargs):
+        extraction_calls.append(True)
+        raise AssertionError("a symlinked page must block the whole folder before extraction")
+
+    monkeypatch.setattr(capture_folder_adapter, "extract_pipeline_v0", must_not_extract)
+    output = tmp_path / "ev-mixed"
+    result = extract_capture_folder(folder, review_evidence_dir=output)
+
+    assert result["status"] == "BLOCKED"
+    assert "INVALID_PNG" in {error["code"] for error in result["errors"]}
+    assert extraction_calls == []
+    document = json.loads((output / "review-evidence-v1.json").read_text(encoding="utf-8"))
+    # Page 1 keeps its picture-only review item; the symlinked page 2 yields none.
+    assert [item["page_index"] for item in document["items"]] == [1]
+    assert all(item["status"] == "BLOCKED" for item in document["items"])
+    queue = (output / "review-queue.html").read_text(encoding="utf-8")
+    assert outside_png.name not in queue
