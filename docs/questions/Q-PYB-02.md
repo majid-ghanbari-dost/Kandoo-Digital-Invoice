@@ -19,4 +19,6 @@
 
 Refresh the two rows + LIVE-HANDOFF from `Kandoo-Digital-Invoice`'s merged-PR list at the next board update. No code impact.
 
+**Status 2026-11-29 (second session, `arena/0389907f`): RESOLVED by the board refresh (LIVE-HANDOFF/AGENT-BOARD re-verified 16:34Z).** The PY rows now carry current traces (PY-A: PR #24; PY-B: PR #27 with head `ad97057e`) plus the explicit BLOCKED-on-owner notes (Q-PYB-03, Q-PYA-01). The stale "Last GitHub trace: PR #17/#16 … Status: IDLE" text this question filed is gone.
+
 *(Staged in the working repo per Q-PYB-01: PY-B's token cannot write to `Kandoo` main — verbatim first error `{"message":"Resource not accessible by integration",...,"status":"403"}`. Apply verbatim to `Kandoo:docs/questions/Q-PYB-02.md` when write access exists.)*
