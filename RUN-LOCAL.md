@@ -1,8 +1,10 @@
 # RUN-LOCAL — راهنمای اجرای محلی مخزن Python کندو (فاکتور دیجیتال)
 
-> آخرین بازبینی: ۲۰۲۶-۱۱-۲۹ (PY-B). همهٔ دستورهای این سند **دقیقاً** همان دستورهایی‌اند که
-> CI در هر push اجرا می‌کند (`.github/workflows/python-tests.yml` و `windows-build.yml`)؛
-> این سند در همان محیطِ تازه گام‌به‌گام اجرا و تأیید شده است.
+> اجرای دستورهای محلی این راهنما توسط PY-A روی Linux / Python 3.11 و checkout `9392cb793e4df782de3252ffd46b6589163d25c4` انجام شد.
+> این سند راهنمای محلی و معادل عملی گام‌های CI است، نه رونویسی دقیق فرمان‌های runner.
+> برای فرمان‌های دقیق، مسیر artifactها و wrapperهای ویندوز، مرجع این workflowها هستند:
+> `.github/workflows/python-tests.yml`، `.github/workflows/o15-extractor.yml` و
+> `.github/workflows/windows-build.yml`.
 
 ## ۱. پیش‌نیازها
 
@@ -15,6 +17,10 @@
 
 - `requirements-extractor.txt` قفل‌های قطعی runtime است (Pillow 13.0.0، jsonschema 4.26.0).
 - `requirements-extractor-dev.txt` علاوه بر آن pytest و PyInstaller را قفل می‌کند.
+- این pinها محیط محلی را بازتولیدپذیر می‌کنند، اما قفل dependency مشترک با همهٔ CI نیستند.
+  `python-tests.yml` مستقیماً `python -m pip install pytest Pillow 'jsonschema>=4.18,<5'` را اجرا می‌کند؛
+  `o15-extractor.yml` از فایل pinned استفاده می‌کند؛ `windows-build.yml` همان dependencyها را
+  با `pyinstaller==6.22.3` مستقیم نصب می‌کند. برای فرمان دقیق هر runner، خود workflow را بخوانید.
 - فونت فارسیِ دارای ماسکِ مجزا برای ارقام ۰–۹ و ویرگول فقط برای harness ساختگیِ E-20 لازم است؛
   اگر فونت مناسب روی سیستم نباشد، همان harness پیام «blocked» می‌دهد و **هیچ فونتی دانلود نمی‌شود**.
 
@@ -65,9 +71,19 @@ PYTHONPATH=src python scripts/run_e20_second_store.py \
   --report-md /tmp/e20-second-store-evidence.md
 ```
 
+> دامنهٔ بررسی: E-71 و `verify_e72_cross_lane.py` ابزارهای دستی/محلی‌اند، نه gateهای ماتریس pytest.
+> E-71 صریحاً synthetic است؛ `ACCEPT` در verifier مربوط به E-72 فقط تطبیق fixtureهای قراردادیِ
+> ساختگی را می‌گوید، نه تأیید runtime یا countersignature از C# و PHP. O15 CI فرمان
+> `run_order16_harness.py` و `verify_e72_vectors.py` را اجرا می‌کند؛ این‌ها بررسی‌های مرتبط اما متمایزند.
+> PASS در ORDER 16 فقط دروازه‌های synthetic را می‌سنجد و پذیرش دادهٔ واقعی/اپراتوری E-70 یا E-74 نیست.
+
 ## ۵. harnessها و verifierهای اصلی
 
 ```bash
+# ORDER 16 — همان harness منبعی O15 CI؛ خلاصه فقط synthetic است
+PYTHONPATH=src:scripts python scripts/run_order16_harness.py \
+  --summary-path /tmp/order16-harness-summary.json
+
 # E-42 — دقت ساختگیِ چند layout (گزارش JSON و Markdown می‌سازد)
 PYTHONPATH=src:scripts python scripts/run_e42_synthetic_accuracy_harness.py \
   --report-json /tmp/e42.json --report-md /tmp/e42.md

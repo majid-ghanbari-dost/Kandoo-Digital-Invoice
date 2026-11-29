@@ -1,8 +1,7 @@
-"""Doc↔CI consistency: RUN-LOCAL.md must mirror the commands CI actually runs.
+"""Doc/CI boundary checks for the Persian RUN-LOCAL.md guide.
 
-ANY-AGENT test hardening (PY-B, PM-36): the Persian local-run guide is only
-trustworthy if the canonical commands in it stay byte-consistent with
-.github/workflows/. This test is the drift alarm.
+ANY-AGENT documentation hardening (PM-36): pin shared commands and make local
+dependency pins and runner-specific differences explicit.
 """
 from __future__ import annotations
 
@@ -22,6 +21,7 @@ def test_run_local_exists_and_pins_canonical_commands():
         "python -m pip install -r requirements-extractor-dev.txt",
         "PYTHONPATH=src python -m pytest -q",
         "scripts/run_e20_second_store.py",
+        "scripts/run_order16_harness.py",
         "scripts/run_e42_synthetic_accuracy_harness.py",
         "scripts/run_e71_per_layout_report.py",
         "scripts/verify_e72_cross_lane.py",
@@ -58,3 +58,14 @@ def test_run_local_pyinstaller_excludes_match_windows_workflow():
         flag = f"--exclude-module {module}"
         assert flag in doc, f"RUN-LOCAL.md lost exclude flag: {flag}"
         assert flag in workflow, f"windows-build.yml lost exclude flag: {flag}"
+
+
+def test_run_local_documents_runner_specific_dependency_and_e72_scope():
+    doc = _read("RUN-LOCAL.md")
+    assert "نه رونویسی دقیق فرمان‌های runner" in doc
+    assert "python -m pip install pytest Pillow 'jsonschema>=4.18,<5'" in doc
+    assert "o15-extractor.yml" in doc
+    assert "scripts/run_order16_harness.py" in doc
+    assert "پذیرش دادهٔ واقعی/اپراتوری E-70 یا E-74 نیست" in doc
+    assert "pyinstaller==6.22.3" in doc
+    assert "نه تأیید runtime یا countersignature از C# و PHP" in doc
