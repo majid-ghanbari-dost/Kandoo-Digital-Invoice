@@ -9,9 +9,12 @@ from PIL import Image, ImageDraw, ImageFont
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_DIR = ROOT / "tests" / "fixtures" / "real"
+SCHEMA_DIR = ROOT / "schemas" / "mode-b" / "v1"
 sys.path.insert(0, str(ROOT / "src"))
 
 from e05_template_bank import LayoutObservation
+from image_extraction_adapter.capture_folder import extract_capture_folder
 from image_extraction_adapter.cli import main as cli_main
 from image_extraction_adapter.operator_labels import build_operator_label_template
 from image_extraction_adapter.operator_training import build_operator_training_report
@@ -209,3 +212,92 @@ def test_onboard_learn_refuses_repository_output(tmp_path):
     ])
     assert exit_code == 30
     assert not (ROOT / "e70-baseline.local").exists()
+
+
+def test_synthetic_capture_to_operator_confirmed_local_baseline_flow(tmp_path, capsys):
+    """Exercise the complete offline path using only the fictional fixture.
+
+    The fixture labels simulate operator answers for this regression test; they
+    are not evidence of owner-confirmed real invoices or E-70 acceptance.
+    """
+    capture_dir = tmp_path / "synthetic-first-invoice"
+    capture_dir.mkdir()
+    # Fixture 29 is separate from both E-74 scoring rasters; the owner has
+    # certified the repository's invoice data as fictional. All generated
+    # capture/evidence/baseline files remain under pytest's temporary folder.
+    (capture_dir / "page1.png").write_bytes(
+        (FIXTURE_DIR / "29.png").read_bytes()
+    )
+    (capture_dir / "capture-job.spl").write_bytes(
+        b"SYNTHETIC ONLY E-70 capture envelope\n"
+    )
+    (capture_dir / "Report.txt").write_text(
+        "Spool job ID: synthetic-e70-fixture-29\nPage count: 1\n",
+        encoding="utf-8",
+    )
+
+    evidence_dir = tmp_path / "synthetic-review-evidence"
+    capture_result = extract_capture_folder(
+        capture_dir,
+        review_evidence_dir=evidence_dir,
+    )
+    assert capture_result["status"] == "REVIEW"
+    assert capture_result["pages"][0]["e02"]["layout_status"] == "OK"
+    assert capture_result["accuracy"]["status"] == "NOT_SCORED"
+
+    evidence = json.loads((evidence_dir / "review-evidence-v1.json").read_text(encoding="utf-8"))
+    evidence_schema_path = ROOT / "schemas/o15/review-evidence-v1.schema.json"
+    evidence_schema = json.loads(evidence_schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator(evidence_schema).validate(evidence)
+    labels_path = build_operator_label_template(evidence_dir)
+
+    source_labels = json.loads((FIXTURE_DIR / "labels.json").read_text(encoding="utf-8"))
+    invoice_labels = next(invoice for invoice in source_labels["invoices"] if invoice["id"] == "29")
+    expected_fields = invoice_labels["values"]
+    operator_labels = json.loads(labels_path.read_text(encoding="utf-8"))
+    assert {entry["field_name"] for entry in operator_labels["entries"]} == set(expected_fields)
+    for entry in operator_labels["entries"]:
+        expected_value = expected_fields[entry["field_name"]]
+        if entry["value"] == expected_value:
+            entry["read_correctly"] = True
+            entry["corrected_value"] = None
+        else:
+            entry["read_correctly"] = False
+            entry["corrected_value"] = expected_value
+    labels_path.write_text(
+        json.dumps(operator_labels, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    output_dir = tmp_path / "synthetic-local-baseline"
+    exit_code = cli_main([
+        "onboard",
+        "learn",
+        "--sample", str(capture_dir), str(evidence_dir), str(labels_path),
+        "--store-id", "synthetic-store-e70-e2e",
+        "--currency-unit", "rial",
+        "--output-dir", str(output_dir),
+    ])
+    captured = capsys.readouterr()
+    assert {path.name for path in output_dir.iterdir()} == {
+        "glyph-templates.local.json",
+        "e05-template-bank.local.json",
+        "e70-onboarding-summary.local.json",
+    }
+
+    summary_path = output_dir / "e70-onboarding-summary.local.json"
+    summary_text = summary_path.read_text(encoding="utf-8")
+    summary = json.loads(summary_text)
+    assert summary["online_learning"] is False
+    assert summary["sample_count"] == 1
+    assert summary["confirmed_label_count"] == len(expected_fields) == 9
+    assert summary["uncertain_label_count"] == 0
+    assert summary["layout_observation_count"] == 1
+    assert summary["layout_review_page_count"] == 0
+    assert exit_code == (10 if summary["skipped_label_count"] else 0)
+    assert "synthetic-e70-fixture-29" not in summary_text + captured.out + captured.err
+    assert str(capture_dir) not in summary_text + captured.out + captured.err
+
+    bank_schema = json.loads((SCHEMA_DIR / "template-bank.schema.json").read_text(encoding="utf-8"))
+    bank = json.loads((output_dir / "e05-template-bank.local.json").read_text(encoding="utf-8"))
+    Draft202012Validator(bank_schema).validate(bank)
