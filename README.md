@@ -19,6 +19,10 @@ tests/              تست‌ها و fixtureهای بسته‌شده
 > [راهنمای فنی Python](docs/E-39-python-technical-map.md) آمده است. این راهنما
 > مسیر image-extraction را از pipeline پایدار capture-to-canonical جدا می‌کند.
 
+> برای راه‌اندازی و اجرای محلی (venv، تست‌ها، harnessها، بستهٔ ویندوز) به
+> [RUN-LOCAL.md](RUN-LOCAL.md) مراجعه کنید؛ دستورهای آن عین دستورهای CI و
+> گام‌به‌گام تأیید شده‌اند.
+
 ## پروتکل حاکم برای همه Agentها
 
 1. **منبع کار:** Agent فقط از `Registers + Frozen Baseline + Work Package + Task` کار می‌کند. Architecture دیگر محل کار روزمره Agent نیست.
