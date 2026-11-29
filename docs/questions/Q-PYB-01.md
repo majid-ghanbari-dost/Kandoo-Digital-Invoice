@@ -15,7 +15,9 @@ Reads from `Kandoo` and `kandoo-cloud-php` work; writes to `Kandoo-Digital-Invoi
 
 **Re-probe 2026-11-29 (session `arena/46a6a008-kandoo-digital-invoice`, REST contents PUT of the vectors file):** still blocked — first error line `{"message":"Resource not accessible by integration","documentation_url":"https://docs.github.com/rest/repos/contents#create-or-update-file-contents","status":"403"}`. Note: other lanes' sessions CAN write to `Kandoo` (PRs #43–#45 merged 2026-11-28/29), so the block is this integration token's repo scope, not a repo setting. Consequence: with the same token scope, PY-B sessions also cannot execute backlog items of sections whose repos are `Kandoo` / `kandoo-cloud-php` (C-*, PHP-* sections) — only `Kandoo-Digital-Invoice` work is reachable; grant repo access to unblock the never-idle fallback tier too.
 
-**Renumber note 2026-11-29:** the decision line below publishes as **Decision 72** (was drafted as 56; `Kandoo:docs/decisions-made.md` now ends at 71 after the 56–61→64–69 renumber).
+**Re-probe 2026-11-29 (session `arena/0389907f-kandoo-digital-invoice`, REST contents PUT of `docs/questions/Q-PYB-03.md`):** still blocked — first error line `{\"message\":\"Resource not accessible by integration\",\"documentation_url\":\"https://docs.github.com/rest/repos/contents#create-or-update-file-contents\",\"status\":\"403\"}`. One probe per session observed; no further attempts this session.
+
+**Renumber note 2026-11-29 (second):** the decision line below now publishes as **Decision 88** (drafted as 56, first renumbered to 72; `Kandoo:docs/decisions-made.md` now ends at **87**, and its 72 is taken by C-AND-CUST's red-main-fix record). Payload content unchanged apart from the number.
 
 ## Ready-to-publish payload (byte-stable, verified)
 
