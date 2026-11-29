@@ -35,6 +35,11 @@ E11_DRAFT_GOLDEN = (
     REPO_ROOT / "contracts" / "goldens" / "valid" /
     "draft_mode_b_null_display_number.json"
 )
+# E-75 budgets: the 2026-11-29 trim landed at 23,368,693 bytes (22.286 MiB) and
+# ~0.145 s median startup. The budgets leave deliberate headroom and fail closed
+# on silent dependency bloat; raising one is a reviewed change, never a default.
+BUNDLE_BUDGET_BYTES = 26 * 1024 * 1024
+STARTUP_MEDIAN_BUDGET_S = 1.0
 
 
 def _read_json(path: Path) -> Any:
@@ -461,6 +466,31 @@ def _bundle_composition(bundle_dir: Path, bundle_files: list[Path]) -> dict[str,
     }
 
 
+def _budget_violations(
+    bundle_size: int,
+    startup_median_seconds: float,
+    *,
+    bundle_budget: int = BUNDLE_BUDGET_BYTES,
+    startup_budget: float = STARTUP_MEDIAN_BUDGET_S,
+) -> list[str]:
+    """E-75 regression gate: return human-readable violations (empty = within budget)."""
+    violations: list[str] = []
+    if bundle_size > bundle_budget:
+        violations.append(
+            f"one-folder bundle {bundle_size} bytes exceeds the E-75 budget "
+            f"{bundle_budget} bytes; trim the bundle (see the windows-build.yml "
+            f"E-75 excludes and the composition report) or raise the budget in a "
+            f"reviewed change"
+        )
+    if startup_median_seconds > startup_budget:
+        violations.append(
+            f"startup median {startup_median_seconds} s exceeds the E-75 budget "
+            f"{startup_budget} s; investigate imports/startup work or raise the "
+            f"budget in a reviewed change"
+        )
+    return violations
+
+
 def _write_reports(
     json_path: Path,
     markdown_path: Path,
@@ -481,6 +511,8 @@ def _write_reports(
         f"- One-folder bundle size: {report.get('bundle_size_bytes', 'not recorded')} bytes "
         f"({report.get('bundle_size_mib', 'not recorded')} MiB)",
         f"- Bundle files: {report.get('bundle_file_count', 'not recorded')}",
+        f"- E-75 budgets: bundle ≤ {report.get('bundle_budget_bytes', BUNDLE_BUDGET_BYTES)} bytes; "
+        f"startup median ≤ {report.get('startup_median_budget_seconds', STARTUP_MEDIAN_BUDGET_S)} s",
         f"- Startup (`extract --help`, {len(report.get('startup_seconds', []))} launches): "
         f"median {report.get('startup_median_seconds', 'not recorded')} s; "
         f"min {report.get('startup_min_seconds', 'not recorded')} s; "
@@ -630,6 +662,8 @@ def run(exe: Path, repo_root: Path, report_json: Path, report_md: Path) -> int:
         # E-75: composition accounting so every Windows run is a size/startup
         # measurement run with an actionable breakdown.
         report["bundle_composition"] = _bundle_composition(bundle_dir, bundle_files)
+        report["bundle_budget_bytes"] = BUNDLE_BUDGET_BYTES
+        report["startup_median_budget_seconds"] = STARTUP_MEDIAN_BUDGET_S
 
         with tempfile.TemporaryDirectory(prefix="kandoo-windows-smoke-") as temp_name:
             cwd = Path(temp_name)
@@ -755,6 +789,10 @@ def run(exe: Path, repo_root: Path, report_json: Path, report_md: Path) -> int:
             _run_onboard_e20_smoke(exe, repo_root, cwd, report)
             _run_e27_capture_folder_smoke(exe, repo_root, cwd, report)
 
+        violations = _budget_violations(
+            bundle_size, report.get("startup_median_seconds", 0.0))
+        if violations:
+            raise AssertionError("; ".join(violations))
         report["status"] = "PASS"
         report["tesseract_absence_proof"] = (
             "tesseract executable and tesserocr module were both absent; no Tesseract dependency was installed"
@@ -790,8 +828,10 @@ def run(exe: Path, repo_root: Path, report_json: Path, report_md: Path) -> int:
         )
         e75 = (
             f"exe_bytes={report.get('executable_size_bytes', 'n/a')}; "
-            f"bundle_bytes={report.get('bundle_size_bytes', 'n/a')}; "
-            f"startup_median_s={report.get('startup_median_seconds', 'n/a')}; "
+            f"bundle_bytes={report.get('bundle_size_bytes', 'n/a')} "
+            f"(budget {report.get('bundle_budget_bytes', BUNDLE_BUDGET_BYTES)}); "
+            f"startup_median_s={report.get('startup_median_seconds', 'n/a')} "
+            f"(budget {report.get('startup_median_budget_seconds', STARTUP_MEDIAN_BUDGET_S)}); "
             f"categories: {categories}; largest: {largest}"
         )
         print(f"::notice title=E-75 bundle composition::{e75}")
