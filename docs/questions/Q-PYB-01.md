@@ -17,12 +17,14 @@ Reads from `Kandoo` and `kandoo-cloud-php` work; writes to `Kandoo-Digital-Invoi
 
 **Re-probe 2026-11-29 (session `arena/0389907f-kandoo-digital-invoice`, REST contents PUT of `docs/questions/Q-PYB-03.md`):** still blocked — first error line `{\"message\":\"Resource not accessible by integration\",\"documentation_url\":\"https://docs.github.com/rest/repos/contents#create-or-update-file-contents\",\"status\":\"403\"}`. One probe per session observed; no further attempts this session.
 
-**Renumber note 2026-11-29 (second) → 2026-11-30 (third):** the decision line below now publishes as **Decision 89** (drafted as 56; renumbered 72, then 88; `Kandoo:docs/decisions-made.md` now ends at **88** — its 72 is C-AND-CUST's red-main-fix record, its 88 is C-HOLOO's delta-sync record). Payload content unchanged apart from the number. Publish-time rule: if 89 is taken by then, take the next free number and say so in one clause — do not re-litigate the content.
+**Re-probe 2026-11-30 (session `arena/c2dbee98-kandoo-digital-invoice`, PM-ordered, REST contents PUT of THIS file):** still blocked — first error line `{"message":"Resource not accessible by integration","documentation_url":"https://docs.github.com/rest/repos/contents#create-or-update-file-contents","status":"403"}`. Identical to the three previous probes (2026-11-28 ×2, 2026-11-29 ×2 lines above); token scope unchanged. One probe per session observed; no further attempts this session. The payload below is publish-ready at **Decision 94** the moment access exists.
+
+**Renumber note 2026-11-29 (second) → 2026-11-30 (third) → 2026-11-30 (fourth):** the decision line below now publishes as **Decision 94** (drafted as 56; renumbered 72, 88, 89; `Kandoo:docs/decisions-made.md` now ends at **93** — 88 C-HOLOO delta-sync, 89 C-HOLOO LastSoldPrice, 90–92 C-PLAT, 93 PHP review-payable). Payload content unchanged apart from the number. Publish-time rule: if 94 is taken by then, take the next free number and say so in one clause — do not re-litigate the content.
 
 ## Ready-to-publish payload (byte-stable, verified)
 
 1. `docs/vectors/e72-canonical-invoice-r3-acceptance.json` → `Kandoo:docs/vectors/e72-canonical-invoice-r3-acceptance.json` (this repo, byte-identical to `tests/golden/e72/cross-lane-acceptance.json`).
-2. Decision line drafted in `docs/decisions-made.md` (this repo) under "PY-B E-72 cross-lane acceptance (PM-30), 2026-11-28" → append as **Decision 72** in `Kandoo:docs/decisions-made.md` (renumber note inside).
+2. Decision line drafted in `docs/decisions-made.md` (this repo) under "PY-B E-72 cross-lane acceptance (PM-30), 2026-11-28" → append as **Decision 94** in `Kandoo:docs/decisions-made.md` (renumber note inside; 94 = next free as of 2026-11-30, Kandoo tail 93).
 
 ## Action needed (owner/manager)
 
