@@ -17,7 +17,7 @@ Reads from `Kandoo` and `kandoo-cloud-php` work; writes to `Kandoo-Digital-Invoi
 
 **Re-probe 2026-11-29 (session `arena/0389907f-kandoo-digital-invoice`, REST contents PUT of `docs/questions/Q-PYB-03.md`):** still blocked — first error line `{\"message\":\"Resource not accessible by integration\",\"documentation_url\":\"https://docs.github.com/rest/repos/contents#create-or-update-file-contents\",\"status\":\"403\"}`. One probe per session observed; no further attempts this session.
 
-**Renumber note 2026-11-29 (second):** the decision line below now publishes as **Decision 88** (drafted as 56, first renumbered to 72; `Kandoo:docs/decisions-made.md` now ends at **87**, and its 72 is taken by C-AND-CUST's red-main-fix record). Payload content unchanged apart from the number.
+**Renumber note 2026-11-29 (second) → 2026-11-30 (third):** the decision line below now publishes as **Decision 89** (drafted as 56; renumbered 72, then 88; `Kandoo:docs/decisions-made.md` now ends at **88** — its 72 is C-AND-CUST's red-main-fix record, its 88 is C-HOLOO's delta-sync record). Payload content unchanged apart from the number. Publish-time rule: if 89 is taken by then, take the next free number and say so in one clause — do not re-litigate the content.
 
 ## Ready-to-publish payload (byte-stable, verified)
 
