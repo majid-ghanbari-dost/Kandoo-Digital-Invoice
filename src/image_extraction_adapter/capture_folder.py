@@ -505,14 +505,25 @@ def inspect_capture_batch(root: str | Path) -> tuple[CaptureBatchItem, ...]:
 
     direct_artifacts = tuple(
         entry for entry in children
-        if (entry.is_file() or entry.is_symlink())
+        if (entry.is_symlink() or entry.is_file())
         and (
             entry.suffix.casefold() in {".spl", ".png"}
             or entry.name.casefold() == "report.txt"
         )
     )
     job_directories = tuple(sorted(
-        (entry for entry in children if entry.is_dir() and not entry.is_symlink()),
+        (entry for entry in children if not entry.is_symlink() and entry.is_dir()),
+        key=_natural_sort_key,
+    ))
+    # A symlink at the queue root may point outside the selected batch. Do not
+    # resolve or inspect its target; surface it as a review item rather than
+    # silently dropping a possible job folder from the batch.
+    unsafe_batch_symlinks = tuple(
+        entry for entry in children
+        if entry.is_symlink() and entry not in direct_artifacts
+    )
+    job_entries = tuple(sorted(
+        (*job_directories, *unsafe_batch_symlinks),
         key=_natural_sort_key,
     ))
     items: list[CaptureBatchItem] = []
@@ -525,7 +536,7 @@ def inspect_capture_batch(root: str | Path) -> tuple[CaptureBatchItem, ...]:
                 "Batch-root artifacts must be placed inside one immediate child folder per job",
             ),),
         ))
-    if not job_directories:
+    if not job_entries:
         if not items:
             items.append(CaptureBatchItem(
                 ordinal=1,
@@ -534,7 +545,17 @@ def inspect_capture_batch(root: str | Path) -> tuple[CaptureBatchItem, ...]:
             ))
         return tuple(items)
 
-    for ordinal, folder in enumerate(job_directories, start=1):
+    for ordinal, folder in enumerate(job_entries, start=1):
+        if folder.is_symlink():
+            items.append(CaptureBatchItem(
+                ordinal,
+                None,
+                (CaptureProblem(
+                    "UNSAFE_BATCH_SYMLINK",
+                    "A symbolic-link entry in the capture batch was not followed; inspect the job from a real child directory",
+                ),),
+            ))
+            continue
         is_unassigned = folder.name.casefold() == "unassigned"
         wrong_folder_problem = CaptureProblem(
             "JOB_IN_WRONG_FOLDER",
