@@ -17,6 +17,19 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from run_e71_per_layout_report import SCHEMA_VERSION, collect_per_layout_numbers  # noqa: E402
 
 GOLDEN_PATH = ROOT / "tests" / "golden" / "e71-per-layout-numbers.json"
+DOCS_ARTIFACT_PATH = ROOT / "docs" / "vectors" / "e71-per-layout-numbers.json"
+
+
+def test_docs_evidence_artifact_is_byte_pinned_to_golden():
+    """The reported metrics artifact must never drift from the pinned golden.
+
+    `docs/vectors/e71-per-layout-numbers.json` is the evidence copy that PR
+    descriptions and handoffs cite (same role as the E-72 acceptance vector);
+    the golden stays the CI reference. Regenerate BOTH together via
+    `scripts/run_e71_per_layout_report.py --output <path>`.
+    """
+    assert DOCS_ARTIFACT_PATH.exists(), "docs/vectors/e71-per-layout-numbers.json must exist"
+    assert DOCS_ARTIFACT_PATH.read_bytes() == GOLDEN_PATH.read_bytes()
 
 
 def test_report_covers_three_layouts_with_reconciled_counts(tmp_path: Path):
