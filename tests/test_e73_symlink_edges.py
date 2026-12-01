@@ -88,6 +88,36 @@ def test_symlinked_batch_job_directory_is_held_without_following_target(tmp_path
     assert "synthetic-edges-outside-job" not in repr(items)
 
 
+def test_symlinked_non_artifact_batch_entry_is_held_without_following_target(tmp_path, monkeypatch):
+    batch = tmp_path / "capture-queue"
+    batch.mkdir()
+    target = tmp_path / "outside-job.bin"
+    target.write_bytes(b"SYNTHETIC EXTERNAL NON-ARTIFACT SENTINEL")
+    symlink = batch / "Job_external"
+    try:
+        symlink.symlink_to(target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"file symlinks are unavailable in this environment: {exc}")
+
+    inspected: list[Path] = []
+
+    def must_not_inspect(path):
+        inspected.append(Path(path))
+        raise AssertionError("a symlinked non-artifact batch entry must not be followed")
+
+    monkeypatch.setattr(capture_folder_adapter, "inspect_capture_folder", must_not_inspect)
+    items = inspect_capture_batch(batch)
+
+    assert len(items) == 1
+    assert items[0].ordinal == 1
+    assert items[0].status == "REVIEW"
+    assert items[0].capture is None
+    assert {problem.code for problem in items[0].problems} == {"UNSAFE_BATCH_SYMLINK"}
+    assert inspected == []
+    assert str(target) not in repr(items)
+    assert "SYNTHETIC EXTERNAL NON-ARTIFACT SENTINEL" not in repr(items)
+
+
 def test_batch_summary_cli_reports_symlink_entry_without_leaking_target(tmp_path):
     batch = tmp_path / "capture-queue"
     batch.mkdir()

@@ -100,6 +100,7 @@ def test_symlinked_capture_artifacts_are_not_followed_or_added_to_review(
     assert extraction_calls == []
 
     document = json.loads((evidence_dir / "review-evidence-v1.json").read_text(encoding="utf-8"))
+    assert document["accuracy"]["extracted_but_wrong"] is None
     queue = (evidence_dir / "review-queue.html").read_text(encoding="utf-8")
     serialized = json.dumps(result, ensure_ascii=False) + json.dumps(document, ensure_ascii=False) + queue
     assert external_target.name not in serialized
