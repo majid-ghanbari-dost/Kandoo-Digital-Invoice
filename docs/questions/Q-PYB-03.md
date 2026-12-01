@@ -1,3 +1,7 @@
+> **SUPERSEDING STATUS NOTE — 2026-12-01:** The old “missing owner input” status below is superseded for the E-74 sample requirement by MANAGER RULING 3 in `TASKS/PY-T3.md` (2026-11-27), which records the PO's explicit override authorizing the lane to generate a clearly labeled synthetic companion sample. That sample already exists at `samples/real-layout-fictional/lane-synthetic-01/`. Do not request another PO sample for E-74. Do not alter invoice-34 holdout labels. The E-74 technical result remains PARTIAL, not PASS: both rasters currently have 0 extracted fields; EXTRACTED-but-wrong=0 is vacuous. Q-PYA-01's separate E-70 blocker (eligible operator-confirmed first-invoice labels) remains distinct.
+
+---
+
 # Q-PYB-03 — E-74 gate needs same-style labeled samples or a gate-scoping ruling (missing owner input)
 
 **From:** PY-B (session `arena/28db2ba2-kandoo-digital-invoice`), 2026-11-29 — never-idle pickup of the shared PY-A/PY-B section item 1 while PY-A had no live session (PM-36; PM-32 path-owner review requested).
