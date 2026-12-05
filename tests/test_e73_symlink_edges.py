@@ -13,15 +13,20 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
 import sys
 
 from PIL import Image
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import image_extraction_adapter.capture_folder as capture_folder_adapter
-from image_extraction_adapter.capture_folder import extract_capture_folder
+from image_extraction_adapter.capture_folder import (
+    extract_capture_folder,
+    inspect_capture_batch,
+)
 
 
 def _job(folder: Path, page_count: int = 2) -> Path:
@@ -52,6 +57,104 @@ def test_symlinked_extra_file_is_name_only_and_never_followed(tmp_path):
         text = (output / evidence_file).read_text(encoding="utf-8")
         assert "EXTRA-OUTSIDE-SENTINEL" not in text
         assert outside.name not in text
+
+
+def test_symlinked_batch_job_directory_is_held_without_following_target(tmp_path, monkeypatch):
+    batch = tmp_path / "capture-queue"
+    batch.mkdir()
+    target = _job(tmp_path / "outside-job", page_count=1)
+    symlink = batch / "Job_external"
+    try:
+        symlink.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"directory symlinks are unavailable in this environment: {exc}")
+
+    inspected: list[Path] = []
+
+    def must_not_inspect(path):
+        inspected.append(Path(path))
+        raise AssertionError("a symlinked batch entry must not be followed into its target")
+
+    monkeypatch.setattr(capture_folder_adapter, "inspect_capture_folder", must_not_inspect)
+    items = inspect_capture_batch(batch)
+
+    assert len(items) == 1
+    assert items[0].ordinal == 1
+    assert items[0].status == "REVIEW"
+    assert items[0].capture is None
+    assert {problem.code for problem in items[0].problems} == {"UNSAFE_BATCH_SYMLINK"}
+    assert inspected == []
+    assert str(target) not in repr(items)
+    assert "synthetic-edges-outside-job" not in repr(items)
+
+
+def test_symlinked_non_artifact_batch_entry_is_held_without_following_target(tmp_path, monkeypatch):
+    batch = tmp_path / "capture-queue"
+    batch.mkdir()
+    target = tmp_path / "outside-job.bin"
+    target.write_bytes(b"SYNTHETIC EXTERNAL NON-ARTIFACT SENTINEL")
+    symlink = batch / "Job_external"
+    try:
+        symlink.symlink_to(target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"file symlinks are unavailable in this environment: {exc}")
+
+    inspected: list[Path] = []
+
+    def must_not_inspect(path):
+        inspected.append(Path(path))
+        raise AssertionError("a symlinked non-artifact batch entry must not be followed")
+
+    monkeypatch.setattr(capture_folder_adapter, "inspect_capture_folder", must_not_inspect)
+    items = inspect_capture_batch(batch)
+
+    assert len(items) == 1
+    assert items[0].ordinal == 1
+    assert items[0].status == "REVIEW"
+    assert items[0].capture is None
+    assert {problem.code for problem in items[0].problems} == {"UNSAFE_BATCH_SYMLINK"}
+    assert inspected == []
+    assert str(target) not in repr(items)
+    assert "SYNTHETIC EXTERNAL NON-ARTIFACT SENTINEL" not in repr(items)
+
+
+def test_batch_summary_cli_reports_symlink_entry_without_leaking_target(tmp_path):
+    batch = tmp_path / "capture-queue"
+    batch.mkdir()
+    target = _job(tmp_path / "outside-job", page_count=1)
+    symlink = batch / "Job_external"
+    try:
+        symlink.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"directory symlinks are unavailable in this environment: {exc}")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "inspect_capture_batch.py"),
+            "--capture-root",
+            str(batch),
+        ],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+
+    assert result.returncode == 10
+    payload = json.loads(result.stdout.decode("utf-8"))
+    assert payload["job_count"] == 1
+    assert payload["ready_count"] == 0
+    assert payload["review_count"] == 1
+    assert payload["items"] == [{
+        "ordinal": 1,
+        "status": "REVIEW",
+        "problem_codes": ["UNSAFE_BATCH_SYMLINK"],
+    }]
+    combined_output = result.stdout.decode("utf-8") + result.stderr.decode("utf-8")
+    assert str(batch) not in combined_output
+    assert str(target) not in combined_output
+    assert "synthetic-edges-outside-job" not in combined_output
 
 
 def test_mixed_real_and_symlinked_pages_block_before_extraction(tmp_path, monkeypatch):
