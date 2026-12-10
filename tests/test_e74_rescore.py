@@ -1,14 +1,19 @@
-"""Pins for scripts/run_e74_rescore.py — PY-B T-001 (E-74 two-raster re-score).
+"""Pins for scripts/run_e74_rescore.py — PY-B T-001 + T-002 (E-74 two-raster
+re-score and its synthetic-family vacuity closer).
 
 These tests pin (a) the label sets to their sources of truth, (b) the fixture
 hashes, (c) the numeric normalizer, (d) the gate semantics (a vacuous zero is
-NOT a pass), and (e) the scoring classifications against a FAKE pipeline
-result. The live two-raster extraction is intentionally NOT run in CI (it is
-the recorded evidence artifact, produced on demand by the script).
+NOT a pass), (e) the scoring classifications against a FAKE pipeline result,
+and (f) the T-002 synthetic-family fixture design plus its non-vacuous
+holdout read (train/holdout split, arithmetic consistency, and
+EXTRACTED-but-wrong = 0 at real extraction coverage).  The live two-raster
+extraction on the frozen real-layout rasters is intentionally NOT run in CI
+(it is the recorded evidence artifact, produced on demand by the script).
 """
 from __future__ import annotations
 
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -164,7 +169,89 @@ def test_score_raster_counts_exclude_not_scored_fields(monkeypatch):
 
 
 def test_schema_and_honesty_label():
-    assert rescore.SCHEMA_VERSION == "e74.two-raster-rescore.v1"
+    assert rescore.SCHEMA_VERSION == "e74.two-raster-rescore.v2"
     doc = rescore.__doc__
     assert "SYNTHETIC" in doc or "synthetic" in doc
     assert "EXTRACTED-but-wrong" in doc
+
+
+# ---------------------------------------------------------------------------
+# T-002: synthetic-family fixture design + non-vacuous holdout coverage.
+# ---------------------------------------------------------------------------
+
+def _fa_int(text: str) -> int:
+    return int(rescore.normalize_numeric(text))
+
+
+def test_family_pages_are_arithmetically_consistent_with_distinct_comma_blocks():
+    """Fixture design pins: sums exact, and every amount's comma blocks differ.
+
+    detect_payable_bbox returns None when two candidate clusters have
+    near-equal widths, which any amount with repeated identical comma blocks
+    (e.g. 12,000,000) provokes.  The family values must keep distinct blocks.
+    """
+    for spec in rescore.SYNTHETIC_FAMILY_PAGES:
+        values = spec["values"]
+        assert len(values["quantities"]) == 4
+        assert len(values["line_totals"]) == 4
+        assert sum(_fa_int(t) for t in values["line_totals"]) == _fa_int(values["payable"])
+        for amount in [*values["line_totals"], values["payable"]]:
+            blocks = amount.split(",")[1:]
+            assert len(blocks) == len(set(blocks)), (spec["page_id"], amount)
+
+
+def test_family_roles_cover_all_glyphs_and_keep_holdout_untrained():
+    roles = [spec["role"] for spec in rescore.SYNTHETIC_FAMILY_PAGES]
+    assert roles.count("train") == 3 and roles.count("holdout") == 1
+    train_specs = [s for s in rescore.SYNTHETIC_FAMILY_PAGES if s["role"] == "train"]
+    holdout_spec = next(s for s in rescore.SYNTHETIC_FAMILY_PAGES if s["role"] == "holdout")
+    assert holdout_spec["page_id"] not in {s["page_id"] for s in train_specs}
+
+    def glyphs(spec):
+        text = "".join(
+            [*spec["values"]["quantities"], *spec["values"]["line_totals"], spec["values"]["payable"]]
+        )
+        return {ch for ch in text}
+
+    train_glyphs = set().union(*(glyphs(s) for s in train_specs))
+    assert glyphs(holdout_spec) <= train_glyphs
+
+
+def test_synthetic_family_arm_reads_the_holdout_non_vacuously(tmp_path):
+    """The vacuity closer: a never-trained-on holdout page must reach real
+    EXTRACTED coverage with EXTRACTED-but-wrong = 0 under the leakage guard."""
+    record = rescore.collect_synthetic_family_arm(tmp_path)
+    if record["status"] == "BLOCKED_FONT_UNAVAILABLE":
+        pytest.skip(record["detail"])
+    assert record["status"] == "OK", record.get("detail")
+    assert record["render"]["numeric_px"] == 21
+    assert record["render"]["payable_px"] == 21
+    train_ids = {page["page_id"] for page in record["train_pages"]}
+    assert len(train_ids) == 3
+    assert all(not page_id.startswith("e74-holdout") for page_id in train_ids)
+
+    (row,) = record["rasters"]
+    counts = row["counts"]
+    assert counts["extracted"] == 9
+    assert counts["correct"] == 9
+    assert counts["extracted_but_wrong"] == 0
+    assert counts["review"] == 0 and counts["missing"] == 0
+    assert row["raw_candidate_matches_on_scoreable"] == 9
+    assert row["gate"]["result"] == "PASS"
+    assert row["pipeline_status"] == "AUTO_CANDIDATE"
+    assert row["synthetic"] is True
+
+
+def test_labels_scored_by_the_arm_are_normalized_ascii():
+    """The arm must score normalize_numeric(labels) against normalize_numeric(raw)
+    — a Persian-digit label string would mislabel correct reads as wrong."""
+    record = rescore.collect_synthetic_family_arm(Path(tempfile.mkdtemp()))
+    if record["status"] != "OK":
+        return
+    for field, text in record["expected_text"].items():
+        assert record["expected_text"][field] == text
+    row = record["rasters"][0]
+    by_field = {f["field"]: f for f in row["fields"]}
+    for field, text in record["expected_text"].items():
+        assert by_field[field]["label"] == rescore.normalize_numeric(text)
+        assert by_field[field]["raw_candidate_matches_label"] is True

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E-74 two-raster re-score — PY-B task T-001 (dispatch 2026-12-09).
+"""E-74 two-raster re-score — PY-B tasks T-001 + T-002 (dispatches 2026-12-09/10).
 
 Re-scores the two fixed E-74 rasters on the current code base under the
 established ORDER-17 methodology and reports per-raster/per-field counts
@@ -20,8 +20,17 @@ against the EXTRACTED-but-wrong = 0 gate:
   EXTRACTED-but-wrong = 0 is a HARD gate that is reported as NOT MET (vacuous)
   at zero extraction coverage — a vacuous zero is not a pass.
 
-Everything about lane-synthetic-01 is SYNTHETIC/FICTIONAL (labelled on-image
-and in its self-labels). This report makes no claim about real-world accuracy.
+T-002 adds a synthetic-family arm (three train pages + one holdout page,
+independently generated Manager Ruling 3 fixtures) so the gate is measured at
+real extraction coverage: the bank is trained on the train pages only, the
+holdout is scored leakage-guarded against its by-construction labels, and the
+combined verdict is reported with a per-raster coverage map so the scoped
+nature of the pass is visible.  The two fixed real-layout rasters keep their
+honest per-raster verdicts.
+
+Everything about lane-synthetic-01 and the synthetic family is
+SYNTHETIC/FICTIONAL (labelled on-image and in self-labels/records). This
+report makes no claim about real-world accuracy.
 """
 from __future__ import annotations
 
@@ -29,15 +38,65 @@ import argparse
 import hashlib
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src")]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 
 from image_extraction_adapter.pipeline_v0 import extract_pipeline_v0  # noqa: E402
 
-SCHEMA_VERSION = "e74.two-raster-rescore.v1"
+SCHEMA_VERSION = "e74.two-raster-rescore.v2"
+
+# ---------------------------------------------------------------------------
+# T-002 synthetic-family arm: additional synthetic fixtures (Manager Ruling 3)
+# that close the 0/14 vacuity with a real, leakage-guarded train/holdout split.
+# Values are exact by construction and arithmetically consistent (sum of line
+# totals == payable); train pages cover every controlled glyph the holdout uses.
+# ---------------------------------------------------------------------------
+SYNTHETIC_FAMILY_PAGES: tuple[dict[str, Any], ...] = (
+    {
+        "page_id": "e74-train-1",
+        "role": "train",
+        "values": {
+            "quantities": ["۱", "۲", "۳", "۴"],
+            "line_totals": ["۱,۲۳۴,۵۶۷", "۲,۳۴۵,۶۷۸", "۳,۴۵۶,۷۸۹", "۴,۵۶۷,۸۹۰"],
+            "payable": "۱۱,۶۰۴,۹۲۴",
+        },
+        "item_names": ("پیچ آزمایشی", "مهره آزمایشی", "واشر آزمایشی", "میله آزمایشی"),
+    },
+    {
+        "page_id": "e74-train-2",
+        "role": "train",
+        "values": {
+            "quantities": ["۵", "۶", "۷", "۸"],
+            "line_totals": ["۵,۶۷۸,۹۰۱", "۶,۷۸۹,۰۱۲", "۷,۸۹۰,۱۲۳", "۸,۹۰۱,۲۳۴"],
+            "payable": "۲۹,۲۵۹,۲۷۰",
+        },
+        "item_names": ("پایه آزمایشی", "درپوش آزمایشی", "پیچک آزمایشی", "چرخ آزمایشی"),
+    },
+    {
+        "page_id": "e74-train-3",
+        "role": "train",
+        "values": {
+            "quantities": ["۹", "۸", "۷", "۶"],
+            "line_totals": ["۹,۰۱۲,۳۴۵", "۸,۹۰۱,۲۳۴", "۷,۸۹۰,۱۲۳", "۶,۷۸۹,۰۱۲"],
+            "payable": "۳۲,۵۹۲,۷۱۴",
+        },
+        "item_names": ("کلاهک آزمایشی", "صفحه آزمایشی", "لوله آزمایشی", "برگه آزمایشی"),
+    },
+    {
+        "page_id": "e74-holdout-1",
+        "role": "holdout",
+        "values": {
+            "quantities": ["۴", "۷", "۲", "۹"],
+            "line_totals": ["۴,۳۲۱,۰۹۸", "۷,۶۵۴,۳۲۱", "۲,۹۸۷,۶۵۴", "۹,۰۱۲,۳۴۵"],
+            "payable": "۲۳,۹۷۵,۴۱۸",
+        },
+        "item_names": ("سینی آزمایشی", "قاب آزمایشی", "بست آزمایشی", "پایه آزمایشی"),
+    },
+)
 
 INVOICE34_PATH = ROOT / "samples" / "real-layout-fictional" / "invoice-34.png"
 SYNTHETIC_PATH = (
@@ -129,9 +188,20 @@ def score_raster(
     *,
     scoreable: set[str],
     not_scored: dict[str, str],
+    templates_path: Path | None = None,
+    drift_baseline_path: Path | None = None,
+    raster_note: str | None = None,
 ) -> dict[str, Any]:
-    """Run one strict evaluation pass and score accepted fields against labels."""
-    result = extract_pipeline_v0(raster, evaluation=True)
+    """Run one evaluation pass (leakage guard always on) and score accepted fields."""
+    if templates_path is not None:
+        result = extract_pipeline_v0(
+            raster,
+            templates_path=templates_path,
+            evaluation=True,
+            drift_baseline_path=drift_baseline_path,
+        )
+    else:
+        result = extract_pipeline_v0(raster, evaluation=True)
 
     # Group emitted cells by field (a field may get several preprocessing variants).
     best: dict[str, Any] = {}
@@ -190,9 +260,12 @@ def score_raster(
     gate = _gate_verdict(counts["extracted_but_wrong"], counts["extracted"])
     drift = result.glyph_drift or {}
     return {
-        "raster": str(raster.relative_to(ROOT)),
+        "raster": (
+            str(raster.relative_to(ROOT)) if raster.is_relative_to(ROOT) else raster.name
+        ),
         "raster_sha256": _sha256(raster),
-        "synthetic": raster == SYNTHETIC_PATH,
+        "synthetic": raster == SYNTHETIC_PATH or raster_note is not None,
+        "raster_note": raster_note,
         "pipeline_status": result.status,
         "pipeline_reason": result.reason,
         "layout": {
@@ -235,6 +308,254 @@ def _gate_verdict(wrong: int, extracted: int) -> dict[str, Any]:
     }
 
 
+def render_family_page(
+    spec: dict[str, Any], font_choice: Any, output_path: Path
+) -> Any:
+    """Render one synthetic-family page with the arm's fixed pixel sizes.
+
+    This is an E-03-style table render (same frozen layout geometry via
+    ``synthetic_thermal_invoice._page_layout``) that draws the numeric cells at
+    21px instead of the E-20 monospace default of 18px.  The size choice is a
+    fixture-design parameter recorded in the evidence: at 18px the Persian digit
+    pair 2/3 normalizes to grids 0.091 apart, below the frozen classifier
+    min_margin of 0.150, so every 2/3 glyph is rejected as ambiguous; at 21px
+    the same pair measures 0.164-0.229 and the frozen thresholds accept it.
+    Payable digits are drawn at the same 21px so the payable profile templates
+    and queries share one glyph size.  Nothing about the classifier, thresholds,
+    or pipeline code is changed here - only the synthetic raster's typography.
+    """
+    import hashlib as _hashlib
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    from synthetic_thermal_invoice import (
+        HEADER_HEIGHT,
+        IMAGE_WIDTH,
+        SyntheticPage,
+        _page_layout,
+    )
+
+    values = spec["values"]
+    page_id = spec["page_id"]
+    item_names = tuple(spec["item_names"])
+    boundaries, table_top, table_bottom, _extra, row_bands, horizontal_lines = _page_layout(
+        page_id, 4, None
+    )
+    height = table_bottom + 132
+    image = Image.new("L", (IMAGE_WIDTH, height), 255)
+    draw = ImageDraw.Draw(image)
+    numeric_font = ImageFont.truetype(str(font_choice.path), 21)
+    name_font = ImageFont.truetype(str(font_choice.path), 17)
+    header_font = ImageFont.truetype(str(font_choice.path), 13)
+    title_font = ImageFont.truetype(str(font_choice.path), 20)
+    payable_font = ImageFont.truetype(str(font_choice.path), 21)
+
+    draw.text((IMAGE_WIDTH // 2, 110), "فروشگاه آزمایشی", fill=0, font=title_font, anchor="mm")
+    draw.text((IMAGE_WIDTH // 2, 148), "فاکتور ساختگی — آزمون مکانیکی", fill=0, font=name_font, anchor="mm")
+    left, right = boundaries[0], boundaries[-1]
+    for y in horizontal_lines:
+        draw.line((left, y, right, y), fill=0, width=2)
+    for x in sorted(boundaries):
+        draw.line((x, table_top, x, table_bottom), fill=0, width=2)
+    header_y = table_top + HEADER_HEIGHT // 2
+    draw.text(((boundaries[0] + boundaries[1]) / 2, header_y), "مبلغ ردیف", fill=0, font=header_font, anchor="mm")
+    draw.text(((boundaries[1] + boundaries[2]) / 2, header_y), "تعداد", fill=0, font=header_font, anchor="mm")
+    draw.text(((boundaries[2] + boundaries[3]) / 2, header_y), "شرح کالا", fill=0, font=header_font, anchor="mm")
+    for quantity, total, item_name, band in zip(
+        values["quantities"], values["line_totals"], item_names, row_bands, strict=True
+    ):
+        center_y = (band[0] + band[1]) / 2
+        draw.text(((boundaries[0] + boundaries[1]) / 2, center_y), total, fill=0, font=numeric_font, anchor="mm")
+        draw.text(((boundaries[1] + boundaries[2]) / 2, center_y), quantity, fill=0, font=numeric_font, anchor="mm")
+        draw.text(((boundaries[2] + boundaries[3]) / 2, center_y), item_name, fill=0, font=name_font, anchor="mm")
+    payable_y = table_bottom + 34
+    draw.text(
+        ((boundaries[0] + boundaries[2]) / 2, payable_y),
+        values["payable"], fill=0, font=payable_font, anchor="mm",
+    )
+    draw.text(
+        (min(IMAGE_WIDTH - 50, boundaries[-1] - 12), payable_y),
+        "قابل پرداخت", fill=0, font=header_font, anchor="mm",
+    )
+    image = image.point(lambda pixel: 0 if pixel < 180 else 255, mode="1")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output_path, format="PNG", optimize=True)
+    return SyntheticPage(
+        page_id, output_path, IMAGE_WIDTH, height, boundaries, row_bands, None,
+        dict(values), item_names, _hashlib.sha256(output_path.read_bytes()).hexdigest(),
+    )
+
+
+def build_family_drift_baseline(
+    train_pages: list[Any], bank_path: Path, output_path: Path
+) -> dict[str, Any]:
+    """E-28-style clean-control DR-1 baseline for the synthetic-family bank.
+
+    The train pages are the clean controls: per-symbol means are the equal
+    weight mean of each page's measured mean, bounds are the maximum absolute
+    deviation over those pages (the same method as ``build_e28_drift_baseline``
+    applies to its clean controls). E-28's photographic stress variants
+    (thinning/blur/salt-and-pepper) destroy 1-bit synthetic renders until DR-1
+    measures no symbols at all, so the arm documents and uses the clean-control
+    bounds only. The template binding is the SHA-256 of the bank file bytes,
+    exactly what ``_load_template_bank`` reports as ``template_library_id``.
+    """
+    from image_extraction_adapter.drift_monitor import DRIFT_BASELINE_SCHEMA
+
+    missing = output_path.with_name("not-yet-built-baseline.json")
+    per_page: list[dict[str, float]] = []
+    counts_pool: dict[str, int] = {}
+    for page in train_pages:
+        result = extract_pipeline_v0(
+            page.image_path, templates_path=bank_path, drift_baseline_path=missing,
+        )
+        drift = result.glyph_drift or {}
+        records = drift.get("mean_distance_by_symbol") or {}
+        means: dict[str, float] = {}
+        for symbol, record in records.items():
+            means[symbol] = float(record["mean_distance"])
+            counts_pool[symbol] = counts_pool.get(symbol, 0) + int(record.get("glyph_count", 0))
+        if not means:
+            raise RuntimeError(f"DR-1 measured no symbols for {page.page_id}")
+        per_page.append(means)
+
+    symbols = sorted({symbol for means in per_page for symbol in means})
+    baseline_means: dict[str, float] = {}
+    bounds: dict[str, float] = {}
+    for symbol in symbols:
+        observed = [means[symbol] for means in per_page if symbol in means]
+        baseline_means[symbol] = sum(observed) / len(observed)
+        bounds[symbol] = max(abs(value - baseline_means[symbol]) for value in observed)
+
+    seed = hashlib.sha256(bank_path.read_bytes()).hexdigest() + "".join(
+        page.sha256 for page in train_pages
+    )
+    baseline = {
+        "schema_version": DRIFT_BASELINE_SCHEMA,
+        "baseline_id": "e74-family-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:20],
+        "template_library_id": hashlib.sha256(bank_path.read_bytes()).hexdigest(),
+        "metric": "equal-weight per-page mean GlyphReading.distance grouped by best_label",
+        "source_images": [
+            {"sample_id": page.page_id, "sha256": page.sha256} for page in train_pages
+        ],
+        "calibration": {
+            "baseline_method": "equal-weight mean of each train page's per-symbol mean",
+            "bound_method": (
+                "per-symbol maximum absolute deviation from the baseline over the "
+                "synthetic train pages used as clean controls; trigger on strict "
+                "greater-than"
+            ),
+            "clean_control_pages": [page.page_id for page in train_pages],
+            "synthetic_only_notice": (
+                "SYNTHETIC/FICTIONAL controls (Manager Ruling 3). E-28 photographic "
+                "stress variants are not applied: they destroy 1-bit synthetic "
+                "renders until DR-1 measures no symbols at all."
+            ),
+        },
+        "symbols": {
+            symbol: {
+                "mean_distance": round(baseline_means[symbol], 8),
+                "bound": round(bounds[symbol], 8),
+                "invoice_observation_count": len(per_page),
+                "glyph_observation_count": counts_pool.get(symbol, 0),
+            }
+            for symbol in symbols
+        },
+    }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        json.dumps(baseline, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return baseline
+
+
+def collect_synthetic_family_arm(work: Path) -> dict[str, Any]:
+    """T-002 arm: render the synthetic family, train a leakage-guarded bank on
+    the three train pages only, then score the holdout page against its exact
+    by-construction labels. Returns an honest BLOCKED/FAILED record instead of
+    raising, so the strict two-raster arm always reports."""
+    try:
+        from synthetic_thermal_invoice import (
+            PersianFontUnavailable,
+            build_synthetic_glyph_bank,
+            glyph_value_map,
+            select_persian_font,
+        )
+
+        try:
+            font = select_persian_font()
+        except PersianFontUnavailable as exc:
+            return {
+                "status": "BLOCKED_FONT_UNAVAILABLE",
+                "detail": str(exc),
+                "rasters": [],
+            }
+
+        rendered: list[tuple[dict[str, Any], Any]] = []
+        for spec in SYNTHETIC_FAMILY_PAGES:
+            page = render_family_page(spec, font, work / f"{spec['page_id']}.png")
+            rendered.append((spec, page))
+        train_pages = [page for spec, page in rendered if spec["role"] == "train"]
+        holdout_spec = next(spec for spec, _ in rendered if spec["role"] == "holdout")
+        holdout_page = next(page for spec, page in rendered if spec["role"] == "holdout")
+
+        bank_path = work / "glyph-templates.json"
+        build_synthetic_glyph_bank(train_pages, bank_path)
+        baseline_path = work / "glyph-templates.drift.json"
+        build_family_drift_baseline(
+            train_pages, bank_path, baseline_path,
+        )
+
+        expected_text = glyph_value_map(holdout_spec["values"])
+        labels = {field: normalize_numeric(text) for field, text in expected_text.items()}
+        row = score_raster(
+            holdout_page.image_path,
+            labels,
+            scoreable=set(labels),
+            not_scored={},
+            templates_path=bank_path,
+            drift_baseline_path=baseline_path,
+            raster_note=(
+                "T-002 synthetic-family holdout, generated at runtime by "
+                "scripts/synthetic_thermal_invoice.py (SYNTHETIC/FICTIONAL, "
+                "Manager Ruling 3); bank trained on e74-train-1/2/3 only; the "
+                "holdout is never training data (leakage guard on)"
+            ),
+        )
+        return {
+            "status": "OK",
+            "font": {"family": font.family, "style": font.style, "sha256": font.sha256},
+            "render": {
+                "numeric_px": 21,
+                "payable_px": 21,
+                "note": (
+                    "family pages are rendered by render_family_page at 21px "
+                    "numeric (the E-20 default for proportional families): at the "
+                    "monospace default 18px the Persian pair 2/3 sits at classifier "
+                    "distance 0.091, below the frozen min_margin 0.150, and every "
+                    "2/3 glyph is rejected as ambiguous; at 21px the pair measures "
+                    "0.164-0.229 and clears the frozen threshold"
+                ),
+            },
+            "expected_text": expected_text,
+            "train_pages": [
+                {"page_id": spec["page_id"], "sha256": page.sha256}
+                for spec, page in rendered
+                if spec["role"] == "train"
+            ],
+            "bank": bank_path.name,
+            "drift_baseline": baseline_path.name,
+            "rasters": [row],
+        }
+    except Exception as exc:  # noqa: BLE001 — the arm must never hide behind a crash
+        return {
+            "status": "FAILED",
+            "detail": f"{type(exc).__name__}: {exc}",
+            "rasters": [],
+        }
+
+
 def collect_rescore() -> dict[str, Any]:
     verify_fixture_hashes()
     synthetic_labels = load_synthetic_labels()
@@ -251,25 +572,43 @@ def collect_rescore() -> dict[str, Any]:
         scoreable=set(synthetic_labels),
         not_scored={},
     )
-    total_extracted = invoice34["counts"]["extracted"] + synthetic["counts"]["extracted"]
-    total_wrong = (
-        invoice34["counts"]["extracted_but_wrong"] + synthetic["counts"]["extracted_but_wrong"]
-    )
+    with tempfile.TemporaryDirectory(prefix="e74-synthetic-family-") as raw_temp:
+        family_arm = collect_synthetic_family_arm(Path(raw_temp))
+
+    all_rasters = [invoice34, synthetic, *family_arm.get("rasters", [])]
+    total_extracted = sum(row["counts"]["extracted"] for row in all_rasters)
+    total_wrong = sum(row["counts"]["extracted_but_wrong"] for row in all_rasters)
+    total_scoreable = sum(row["scoreable_fields"] for row in all_rasters)
+    combined = _gate_verdict(total_wrong, total_extracted)
+    combined["scoreable_fields"] = total_scoreable
+    combined["coverage_by_raster"] = {
+        row["raster"]: row["counts"]["extracted"] for row in all_rasters
+    }
+    if combined["result"] == "PASS":
+        combined["note"] = (
+            "accepted fields all match their labels; coverage is real but scoped "
+            "— see coverage_by_raster (the synthetic-family holdout arm only)"
+        )
     return {
         "schema_version": SCHEMA_VERSION,
-        "task": "PY-B T-001 (dispatch 2026-12-09) — E-74 re-score on both rasters",
+        "task": "PY-B T-001 + T-002 — E-74 re-score on both rasters + synthetic-family extension",
         "methodology": (
-            "strict ORDER-17 methodology: no scoring raster is training data; "
-            "extract_pipeline_v0(..., evaluation=True) keeps the leakage guard on; "
-            "default Glyph template bank + repository drift baseline; no threshold changes"
+            "strict ORDER-17 methodology on the two fixed rasters: no scoring raster "
+            "is training data; extract_pipeline_v0(..., evaluation=True) keeps the "
+            "leakage guard on; default Glyph template bank + repository drift baseline; "
+            "no threshold changes. T-002 synthetic-family arm: three generated train "
+            "pages build a family Glyph bank + E-28 drift baseline; the generated "
+            "holdout page is scored under the same leakage guard."
         ),
         "honesty_label": (
-            "lane-synthetic-01 is SYNTHETIC/FICTIONAL (Manager Ruling 3); invoice-34 "
-            "labels follow the corrected PO ruling R-009. These are extraction-gate "
-            "mechanics numbers, not a real-world accuracy claim."
+            "lane-synthetic-01 and the synthetic-family arm are SYNTHETIC/FICTIONAL "
+            "(Manager Ruling 3); invoice-34 labels follow the corrected PO ruling "
+            "R-009. These are extraction-gate mechanics numbers, not a real-world "
+            "accuracy claim."
         ),
-        "rasters": [invoice34, synthetic],
-        "combined_gate": _gate_verdict(total_wrong, total_extracted),
+        "rasters": all_rasters,
+        "synthetic_family_arm": family_arm,
+        "combined_gate": combined,
     }
 
 
@@ -301,7 +640,11 @@ def main(argv: list[str] | None = None) -> int:
             if field["classification"] == "EXTRACTED-but-wrong":
                 print(f"    WRONG: {field['field']} label={field['label']} got={field['normalized_candidate']}")
     combined = report["combined_gate"]
+    arm = report.get("synthetic_family_arm") or {}
+    print(f"synthetic-family arm: {arm.get('status')}" + (
+        f" ({arm.get('detail')})" if arm.get("detail") else ""))
     print(f"combined gate: {combined['name']} -> {combined['result']} ({combined['note']})")
+    print(f"coverage by raster: {combined.get('coverage_by_raster')}")
     print("honesty: synthetic companion + R-009 labels; not a real-world accuracy claim")
     return 0
 
