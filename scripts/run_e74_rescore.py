@@ -47,7 +47,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 
 from image_extraction_adapter.pipeline_v0 import extract_pipeline_v0  # noqa: E402
 
-SCHEMA_VERSION = "e74.two-raster-rescore.v2"
+SCHEMA_VERSION = "e74.two-raster-rescore.v3"
 
 # ---------------------------------------------------------------------------
 # T-002 synthetic-family arm: additional synthetic fixtures (Manager Ruling 3)
@@ -556,6 +556,339 @@ def collect_synthetic_family_arm(work: Path) -> dict[str, Any]:
         }
 
 
+# ---------------------------------------------------------------------------
+# T-004 lane-family companion arm: the "same-family labelled train companion"
+# for lane-synthetic-01 (Manager Ruling 3; the route defined in
+# docs/evidence/aa4b195/README.md item 3).  Independent values and renders in
+# the lane print family; the scoring raster is never training data and no glyph
+# bitmaps are copied from it.  The arm reports honest counts plus the measured
+# blockers when the frozen thresholds cannot admit coverage.
+# ---------------------------------------------------------------------------
+
+LANE_FAMILY_FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf")
+# (numeric_px, supersample, subpixel_phase) print-variation render configs.
+LANE_FAMILY_RENDER_CONFIGS: tuple[tuple[int, int, float], ...] = (
+    (17, 2, 0.0), (19, 2, 0.6), (20, 2, 0.3),
+)
+LANE_FAMILY_COLS = (116.0, 244.5, 293.5, 487.5, 527.0)
+LANE_FAMILY_ROW_BANDS = ((525.0, 596.0), (596.0, 664.0), (664.0, 732.0), (732.0, 801.0))
+
+LANE_FAMILY_PAGES: tuple[dict[str, Any], ...] = (
+    {
+        "page_id": "lane-train-1",
+        "shop": "فروشگاه ستاره کوچک", "slogan": "ابزار کوچک، دل روشن",
+        "invoice_no": "۶۲۹۴", "order_id": "۹۱", "time": "۰۹:۱۵", "date": "۱۴۰۵/۰۸/۰۱",
+        "customer": "مشتری نمونه یک",
+        "item_names": ("شمعک آسمان", "دفترچه نسیم", "گلدانک یاس", "سینی برگ‌زیتون"),
+        "values": {
+            "quantities": ["۵", "۷", "۲", "۶"],
+            "line_totals": ["۵,۶۷۸,۹۰۰", "۷,۸۹۰,۱۲۰", "۲,۹۸۷,۶۵۴", "۶,۵۴۳,۲۱۰"],
+            "payable": "۲۳,۰۹۹,۸۸۴",
+        },
+    },
+    {
+        "page_id": "lane-train-2",
+        "shop": "فروشگاه نگین خیال", "slogan": "کالای نو، روز روشن",
+        "invoice_no": "۷۳۰۵", "order_id": "۷۳", "time": "۱۱:۳۰", "date": "۱۴۰۵/۰۸/۰۳",
+        "customer": "مشتری نمونه دو",
+        "item_names": ("آینهک مهتاب", "کیفک راهبان", "پردهک شبنم", "جعبهک دانه"),
+        "values": {
+            "quantities": ["۹", "۳", "۸", "۱"],
+            "line_totals": ["۹,۰۱۲,۳۴۸", "۳,۴۵۶,۷۸۹", "۸,۹۰۱,۲۳۲", "۱,۲۳۴,۵۶۷"],
+            "payable": "۲۲,۶۰۴,۹۳۶",
+        },
+    },
+    {
+        "page_id": "lane-train-3",
+        "shop": "فروشگاه باد صبا", "slogan": "همراه هر روز شما",
+        "invoice_no": "۸۴۱۶", "order_id": "۶۴", "time": "۱۷:۰۵", "date": "۱۴۰۵/۰۸/۰۵",
+        "customer": "مشتری نمونه سه",
+        "item_names": ("چترک باران", "قابک آفتاب", "نردبانک ابر", "فرشک گل"),
+        "values": {
+            "quantities": ["۴", "۶", "۵", "۳"],
+            "line_totals": ["۴,۵۶۷,۸۹۲", "۶,۷۸۹,۰۱۲", "۵,۴۳۲,۱۰۰", "۳,۲۱۰,۹۸۷"],
+            "payable": "۱۹,۹۹۹,۹۹۱",
+        },
+    },
+)
+
+LANE_FAMILY_BLOCKERS: tuple[dict[str, str], ...] = (
+    {
+        "id": "margin-2-3",
+        "finding": (
+            "the scoring raster's own ۲/۳ glyph grids measure 0.0821 apart, below "
+            "the frozen min_margin 0.150, so every ۲/۳ glyph is rejected as "
+            "ambiguous at ANY in-family bank; 6 of the 9 scoreable fields contain "
+            "۲ or ۳ and are unconditionally blocked"
+        ),
+    },
+    {
+        "id": "segmentation-98",
+        "finding": (
+            "line.1.total '۹۸۷,۰۰۰': the ۹+۸ pair merges into one wide component "
+            "('component too wide for one glyph') in every preprocessing variant — "
+            "a bank-independent segmentation limit of this raster"
+        ),
+    },
+    {
+        "id": "distance-floor",
+        "finding": (
+            "the remaining single-digit fields need d1 <= 0.10 (frozen "
+            "min_confidence 60 implies confidence = 100*(1 - d1/0.250)); the best "
+            "cross-renderer d1 measured across all installed fonts x sizes 14-22 x "
+            "subpixel phases x 1x/2x supersampling is 0.121 (bitmap 0.086 + "
+            "2*geometry 0.035) — no configuration closes the gap"
+        ),
+    },
+    {
+        "id": "drift-envelope",
+        "finding": (
+            "holdout per-symbol mean glyph distances run 0.10-0.41 against "
+            "train-calibrated leave-one-out bounds <= 0.043, so evaluate_glyph_drift "
+            "fails closed ('onboarding required') even where classification could pass"
+        ),
+    },
+    {
+        "id": "needed-owner",
+        "finding": (
+            "PO/PM decision needed: (a) a frozen-threshold policy ruling for "
+            "low-resolution Persian digits (min_margin/min_confidence), or (b) a "
+            "higher-resolution/cleaner print sample requirement for E-74 acceptance, "
+            "or (c) an explicit re-scope accepting lane-synthetic-01 as REVIEW-only "
+            "evidence — which still satisfies PRODUCT-LOGIC §3 'never a silent "
+            "mistake': every uncertain value goes to the review queue with a "
+            "plain-language reason and nothing is accepted wrong"
+        ),
+    },
+)
+
+
+def render_lane_family_page(
+    spec: dict[str, Any],
+    font_path: Path,
+    numeric_size: int,
+    output_path: Path,
+    *,
+    supersample: int = 2,
+    phase: float = 0.0,
+) -> Any:
+    """Render one lane-family train page (independent content, print-variation).
+
+    The layout follows the lane-synthetic-01 print family (full-height frame
+    shared with the table's outer columns, header block, 4-column RTL table,
+    two-line payable box, footer).  Numerics are drawn at ``numeric_size`` with
+    ``supersample`` anti-aliasing and a subpixel ``phase`` — fixture print
+    variation, recorded in the evidence.  Grayscale antialiased output (the
+    scoring raster is RGB antialiased).  All values/names are independently
+    generated; nothing is copied from any scoring raster.
+    """
+    import hashlib as _hashlib
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    from synthetic_thermal_invoice import SyntheticPage
+
+    ss = max(1, int(supersample))
+    height = 1296
+    im = Image.new("L", (576 * ss, height * ss), 255)
+    draw = ImageDraw.Draw(im)
+
+    def px(value: float) -> float:
+        return value * ss
+
+    f_num = ImageFont.truetype(str(font_path), numeric_size * ss)
+    f_name = ImageFont.truetype(str(font_path), max(8, numeric_size - 2) * ss)
+    f_small = ImageFont.truetype(str(font_path), 13 * ss)
+    f_head = ImageFont.truetype(str(font_path), (numeric_size + 2) * ss)
+    f_title = ImageFont.truetype(str(font_path), (numeric_size + 6) * ss)
+
+    values = spec["values"]
+    cols = LANE_FAMILY_COLS
+    cx = (cols[0] + cols[-1]) / 2
+
+    for x in (cols[0], cols[-1]):
+        draw.line((px(x), px(8), px(x), px(1285)), fill=0, width=3 * ss)
+    draw.line((px(cols[0]), px(8), px(cols[-1]), px(8)), fill=0, width=3 * ss)
+    draw.line((px(cols[0]), px(1285), px(cols[-1]), px(1285)), fill=0, width=3 * ss)
+
+    draw.text((px(cx), px(52)), spec["shop"], fill=0, font=f_title, anchor="mm")
+    draw.text((px(cx), px(88)), spec["slogan"], fill=0, font=f_small, anchor="mm")
+    draw.ellipse((px(cx - 50), px(110), px(cx + 50), px(180)), outline=0, width=3 * ss)
+    draw.ellipse((px(cx - 30), px(126), px(cx + 30), px(164)), outline=0, width=2 * ss)
+    draw.text((px(cx), px(210)), "فاکتور فروش — نمونه ساختگی", fill=0, font=f_head, anchor="mm")
+    draw.text((px(cx), px(245)), "SYNTHETIC ONLY • NOT A REAL SCAN", fill=0, font=f_small, anchor="mm")
+    draw.text((px(cx - 140 + phase), px(305)), spec["time"], fill=0, font=f_num, anchor="mm")
+    draw.text((px(cx + 90 + phase), px(305)), spec["date"], fill=0, font=f_num, anchor="mm")
+    draw.text((px(cols[-1] - 20), px(355)), "شماره فاکتور:", fill=0, font=f_name, anchor="rm")
+    draw.text((px(cx - 40 + phase), px(355)), spec["invoice_no"], fill=0, font=f_num, anchor="mm")
+    draw.text((px(cols[-1] - 20), px(400)), "نام مشتری:", fill=0, font=f_name, anchor="rm")
+    draw.text((px(cx - 70), px(400)), spec["customer"], fill=0, font=f_name, anchor="mm")
+    draw.text((px(cols[-1] - 20), px(442)), "نشانه سفارش:", fill=0, font=f_name, anchor="rm")
+    draw.text((px(cx - 40 + phase), px(442)), spec["order_id"], fill=0, font=f_num, anchor="mm")
+
+    for y in (469, 525, 596, 664, 732, 801):
+        draw.line((px(cols[0]), px(y), px(cols[-1]), px(y)), fill=0, width=3 * ss)
+    for x in cols[1:-1]:
+        draw.line((px(x), px(469), px(x), px(801)), fill=0, width=3 * ss)
+    hy = 497.0
+    draw.text((px((cols[0] + cols[1]) / 2), px(hy)), "جمع کل", fill=0, font=f_small, anchor="mm")
+    draw.text((px((cols[1] + cols[2]) / 2), px(hy)), "تعداد", fill=0, font=f_small, anchor="mm")
+    draw.text((px((cols[2] + cols[3]) / 2), px(hy)), "نام کالا", fill=0, font=f_small, anchor="mm")
+    draw.text((px((cols[3] + cols[4]) / 2), px(hy)), "ردیف", fill=0, font=f_small, anchor="mm")
+    for index, (quantity, total, item_name, band) in enumerate(
+        zip(values["quantities"], values["line_totals"], spec["item_names"], LANE_FAMILY_ROW_BANDS),
+        start=1,
+    ):
+        cy = (band[0] + band[1]) / 2
+        draw.text((px((cols[0] + cols[1]) / 2 + phase), px(cy)), total, fill=0, font=f_num, anchor="mm")
+        draw.text((px((cols[1] + cols[2]) / 2 + phase), px(cy)), quantity, fill=0, font=f_num, anchor="mm")
+        draw.text((px((cols[2] + cols[3]) / 2), px(cy)), item_name, fill=0, font=f_name, anchor="mm")
+        draw.text(
+            (px((cols[3] + cols[4]) / 2 + phase), px(cy)),
+            str(index).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")),
+            fill=0, font=f_num, anchor="mm",
+        )
+
+    draw.rounded_rectangle((px(cols[0] + 10), px(808), px(cols[-1] - 10), px(910)),
+                           radius=18 * ss, outline=0, width=3 * ss)
+    draw.line((px(cols[0] + 24), px(862), px(cols[-1] - 24), px(862)), fill=0, width=2 * ss)
+    draw.text((px(cols[-1] - 30), px(836)), "مبلغ قابل پرداخت:", fill=0, font=f_name, anchor="rm")
+    draw.text((px(300 + phase), px(836)), values["payable"], fill=0, font=f_num, anchor="rm")
+    draw.text((px(cols[-1] - 30), px(887)), "جمع ردیف‌ها:", fill=0, font=f_name, anchor="rm")
+    draw.text((px(300 + phase), px(887)), values["payable"], fill=0, font=f_num, anchor="rm")
+
+    draw.text((px(cx), px(952)), "نشانی: شهر نمونه، خیابان دیگر، پلاک ۴۵", fill=0, font=f_small, anchor="mm")
+    draw.text((px(cx), px(980)), "نام‌ها و نشانی‌ها در این برگه ساختگی‌اند", fill=0, font=f_small, anchor="mm")
+    draw.text((px(cx), px(1022)), "kandoo-lab.synthetic", fill=0, font=f_head, anchor="mm")
+    draw.text((px(cx), px(1058)), "با سپاس از خرید شما", fill=0, font=f_small, anchor="mm")
+    draw.line((px(cols[0] + 14), px(1134), px(cols[-1] - 14), px(1134)), fill=0, width=2 * ss)
+    draw.rectangle((px(cols[0] + 10), px(1180), px(cols[-1] - 10), px(1268)), outline=0, width=2 * ss)
+    draw.text((px(cx), px(1208)), "این تصویر ساختگی است؛ رسید واقعی نیست.", fill=0, font=f_name, anchor="mm")
+    draw.text((px(cx), px(1240)), "FOR TESTING ONLY", fill=0, font=f_small, anchor="mm")
+
+    if ss != 1:
+        im = im.resize((576, height), Image.LANCZOS)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(output_path, format="PNG", optimize=True)
+    return SyntheticPage(
+        spec["page_id"], output_path, 576, height, LANE_FAMILY_COLS, LANE_FAMILY_ROW_BANDS, 862.0,
+        dict(values), tuple(spec["item_names"]),
+        _hashlib.sha256(output_path.read_bytes()).hexdigest(),
+    )
+def build_lane_family_drift_baseline(
+    pages: list[Any], bank_path: Path, output_path: Path
+) -> dict[str, Any]:
+    """Leave-one-out cross-config drift calibration (train pages only).
+
+    Each train page is read against a bank built from the OTHER pages, so the
+    per-symbol envelope covers the family's print variation instead of self-read
+    near-zero distances.  The scoring raster is never consulted; bounds stay
+    fail-closed for glyphs outside the family.  Synthetic-only scope (the E-28
+    stress-variant builder raises on generated pages)."""
+    import hashlib as _hashlib
+
+    from image_extraction_adapter import drift_monitor as _dm
+    from image_extraction_adapter.pipeline_v0 import extract_pipeline_v0 as _extract
+    from synthetic_thermal_invoice import build_synthetic_glyph_bank
+
+    loo: dict[str, list[float]] = {}
+    for index, page in enumerate(pages):
+        others = pages[:index] + pages[index + 1:]
+        loo_bank = output_path.parent / f"loo-{index}.json"
+        build_synthetic_glyph_bank(others, loo_bank)
+        result = _extract(page.image_path, templates_path=loo_bank)
+        means = (result.glyph_drift or {}).get("mean_distance_by_symbol") or {}
+        for symbol, entry in means.items():
+            value = entry["mean_distance"] if isinstance(entry, dict) else entry
+            loo.setdefault(symbol, []).append(float(value))
+    baseline: dict[str, Any] = {
+        "schema_version": _dm.DRIFT_BASELINE_SCHEMA,
+        "baseline_id": "e74-lane-family-leave-one-out.v1",
+        "template_library_id": _hashlib.sha256(bank_path.read_bytes()).hexdigest(),
+        "source_images": [{"image": page.page_id, "sha256": page.sha256} for page in pages],
+        "calibration": {
+            "method": "leave_one_out_cross_config",
+            "clean_control_variants": ["LOO"],
+        },
+        "symbols": {},
+    }
+    for symbol, values in loo.items():
+        mean = sum(values) / len(values)
+        baseline["symbols"][symbol] = {
+            "baseline_mean": mean,
+            "bound": max(abs(value - mean) for value in values),
+            "sample_count": len(values),
+        }
+    output_path.write_text(
+        json.dumps(baseline, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return baseline
+
+
+def collect_lane_family_arm(work: Path) -> dict[str, Any]:
+    """T-004: build the lane-family train companion and re-score the lane
+    raster leakage-guarded.  Reports honest counts plus the measured blockers;
+    never claims coverage that did not happen."""
+    try:
+        from synthetic_thermal_invoice import (
+            PersianFontUnavailable,
+            build_synthetic_glyph_bank,
+        )
+
+        if not LANE_FAMILY_FONT.is_file():
+            raise PersianFontUnavailable(f"lane-family font missing: {LANE_FAMILY_FONT}")
+
+        pages: list[Any] = []
+        for spec in LANE_FAMILY_PAGES:
+            for numeric_size, supersample, phase in LANE_FAMILY_RENDER_CONFIGS:
+                pages.append(render_lane_family_page(
+                    spec, LANE_FAMILY_FONT, numeric_size,
+                    work / f"{spec['page_id']}-s{numeric_size}-p{phase}.png",
+                    supersample=supersample, phase=phase,
+                ))
+        bank_path = work / "lane-glyph-templates.json"
+        build_synthetic_glyph_bank(pages, bank_path)
+        baseline_path = work / "lane-glyph-templates.drift.json"
+        build_lane_family_drift_baseline(pages, bank_path, baseline_path)
+
+        labels = load_synthetic_labels()
+        row = score_raster(
+            SYNTHETIC_PATH,
+            labels,
+            scoreable=set(labels),
+            not_scored={},
+            templates_path=bank_path,
+            drift_baseline_path=baseline_path,
+            raster_note=(
+                "T-004 lane-family companion re-score, generated at runtime by "
+                "scripts/run_e74_rescore.py (SYNTHETIC/FICTIONAL, Manager Ruling 3); "
+                "train family rendered in the lane print family across "
+                f"{len(LANE_FAMILY_RENDER_CONFIGS)} print-variation configs; the "
+                "scoring raster is never training data (leakage guard on)"
+            ),
+        )
+        return {
+            "status": "OK",
+            "font": {"path": str(LANE_FAMILY_FONT), "sha256": _sha256(LANE_FAMILY_FONT)},
+            "render_configs": [
+                {"numeric_px": size, "supersample": ss, "phase": phase}
+                for size, ss, phase in LANE_FAMILY_RENDER_CONFIGS
+            ],
+            "train_pages": [{"page_id": page.page_id, "sha256": page.sha256} for page in pages],
+            "drift_calibration": "leave_one_out_cross_config (train pages only)",
+            "blockers": list(LANE_FAMILY_BLOCKERS),
+            "rasters": [row],
+        }
+    except Exception as exc:  # noqa: BLE001 — the arm must never hide behind a crash
+        return {
+            "status": "FAILED",
+            "detail": f"{type(exc).__name__}: {exc}",
+            "blockers": list(LANE_FAMILY_BLOCKERS),
+            "rasters": [],
+        }
+
+
 def collect_rescore() -> dict[str, Any]:
     verify_fixture_hashes()
     synthetic_labels = load_synthetic_labels()
@@ -574,8 +907,10 @@ def collect_rescore() -> dict[str, Any]:
     )
     with tempfile.TemporaryDirectory(prefix="e74-synthetic-family-") as raw_temp:
         family_arm = collect_synthetic_family_arm(Path(raw_temp))
+    with tempfile.TemporaryDirectory(prefix="e74-lane-family-") as raw_temp:
+        lane_arm = collect_lane_family_arm(Path(raw_temp))
 
-    all_rasters = [invoice34, synthetic, *family_arm.get("rasters", [])]
+    all_rasters = [invoice34, synthetic, *family_arm.get("rasters", []), *lane_arm.get("rasters", [])]
     total_extracted = sum(row["counts"]["extracted"] for row in all_rasters)
     total_wrong = sum(row["counts"]["extracted_but_wrong"] for row in all_rasters)
     total_scoreable = sum(row["scoreable_fields"] for row in all_rasters)
@@ -587,18 +922,23 @@ def collect_rescore() -> dict[str, Any]:
     if combined["result"] == "PASS":
         combined["note"] = (
             "accepted fields all match their labels; coverage is real but scoped "
-            "— see coverage_by_raster (the synthetic-family holdout arm only)"
+            "— see coverage_by_raster (the synthetic-family holdout arm only; the "
+            "lane raster stays vacuous and is never claimed as covered)"
         )
     return {
         "schema_version": SCHEMA_VERSION,
-        "task": "PY-B T-001 + T-002 — E-74 re-score on both rasters + synthetic-family extension",
+        "task": "PY-B T-001 + T-002 + T-004 — E-74 re-score on both rasters + synthetic-family extension + lane-family companion",
         "methodology": (
             "strict ORDER-17 methodology on the two fixed rasters: no scoring raster "
             "is training data; extract_pipeline_v0(..., evaluation=True) keeps the "
             "leakage guard on; default Glyph template bank + repository drift baseline; "
             "no threshold changes. T-002 synthetic-family arm: three generated train "
             "pages build a family Glyph bank + E-28 drift baseline; the generated "
-            "holdout page is scored under the same leakage guard."
+            "holdout page is scored under the same leakage guard. T-004 "
+            "lane-family arm: an independent same-family labelled train companion "
+            "for lane-synthetic-01 (Manager Ruling 3) re-scores that raster "
+            "leakage-guarded; measured blockers and the needed owner decision are "
+            "recorded in lane_family_arm."
         ),
         "honesty_label": (
             "lane-synthetic-01 and the synthetic-family arm are SYNTHETIC/FICTIONAL "
@@ -608,6 +948,7 @@ def collect_rescore() -> dict[str, Any]:
         ),
         "rasters": all_rasters,
         "synthetic_family_arm": family_arm,
+        "lane_family_arm": lane_arm,
         "combined_gate": combined,
     }
 

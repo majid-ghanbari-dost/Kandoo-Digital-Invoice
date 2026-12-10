@@ -12,6 +12,7 @@ extraction on the frozen real-layout rasters is intentionally NOT run in CI
 """
 from __future__ import annotations
 
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -24,6 +25,14 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import run_e74_rescore as rescore  # noqa: E402
+from run_e74_rescore import (  # noqa: E402
+    LANE_FAMILY_BLOCKERS,
+    LANE_FAMILY_PAGES,
+    LANE_FAMILY_RENDER_CONFIGS,
+    SYNTHETIC_PATH,
+    collect_lane_family_arm,
+    render_lane_family_page,
+)
 
 
 def test_invoice34_labels_match_the_r009_truth_table_in_py_t2():
@@ -169,10 +178,12 @@ def test_score_raster_counts_exclude_not_scored_fields(monkeypatch):
 
 
 def test_schema_and_honesty_label():
-    assert rescore.SCHEMA_VERSION == "e74.two-raster-rescore.v2"
+    assert rescore.SCHEMA_VERSION == "e74.two-raster-rescore.v3"
     doc = rescore.__doc__
     assert "SYNTHETIC" in doc or "synthetic" in doc
     assert "EXTRACTED-but-wrong" in doc
+    assert "collect_lane_family_arm" in rescore.collect_rescore.__code__.co_names
+    assert "lane-synthetic-01" in doc
 
 
 # ---------------------------------------------------------------------------
@@ -255,3 +266,114 @@ def test_labels_scored_by_the_arm_are_normalized_ascii():
     for field, text in record["expected_text"].items():
         assert by_field[field]["label"] == rescore.normalize_numeric(text)
         assert by_field[field]["raw_candidate_matches_label"] is True
+
+
+# ---------------------------------------------------------------------------
+# T-004: lane-family companion design, the measured 2/3 blocker, and the arm's
+# honest behaviour.  (The full arm run is the recorded evidence artifact; CI
+# pins the design, the blocker, and a smoke run of the machinery.)
+# ---------------------------------------------------------------------------
+
+def _lane_pages_problems(spec):
+    quantities = spec["values"]["quantities"]
+    totals = spec["values"]["line_totals"]
+    problems = list(zip(quantities, totals))
+    expected = sum(_fa_int(value) for value in totals)
+    assert expected < 1_000_000_000
+    assert _fa_int(spec["values"]["payable"]) == expected
+    return problems, totals
+
+
+def test_lane_family_pages_meet_design_lock():
+    for spec in LANE_FAMILY_PAGES:
+        problems, totals = _lane_pages_problems(spec)
+        assert len(problems) == 4
+        for quantity, total in problems:
+            assert _fa_int(total) % _fa_int(quantity) == 0
+        for value in totals + [spec["values"]["payable"]]:
+            assert len(re.findall(",", value)) == 2
+    all_totals = [total for spec in LANE_FAMILY_PAGES for total in spec["values"]["line_totals"]]
+    assert len(set(all_totals)) == 12
+
+
+def test_lane_raster_23_pair_is_below_frozen_margin():
+    """T-004 blocker pin: the SCORING raster's own ۲/۳ glyphs measure below the
+    frozen min_margin 0.150 (grid distance + 2x geometry, per-glyph reference),
+    so no in-family bank can accept them honestly."""
+    from PIL import Image
+
+    from image_extraction_adapter import glyph_classifier as gc
+    from image_extraction_adapter.preprocessing import crop_spatial_cells, detect_layout_safe
+
+    with Image.open(SYNTHETIC_PATH) as opened:
+        img = opened.convert("RGB")
+    safety = detect_layout_safe(img)
+    spatial = SimpleNamespace(
+        column_boundaries=tuple(safety.geometry.column_boundaries),
+        row_bands=tuple(tuple(band) for band in safety.geometry.row_bands),
+        assessments=(),
+    )
+    glyphs = {}
+    for crop in crop_spatial_cells(img, spatial, include_descriptions=False, include_payable=False):
+        if crop.field_name in {"line.0.quantity", "line.1.quantity"}:
+            binary, _ = gc._binarize(crop.image)
+            _, _, components = gc.segment_cell(binary)
+            assert len(components) == 1
+            glyphs[crop.field_name] = components[0]
+    assert set(glyphs) == {"line.0.quantity", "line.1.quantity"}
+    grids = {
+        name: (gc._grid(glyph), gc._geometry(glyph, glyph.top, glyph.height))
+        for name, glyph in glyphs.items()
+    }
+    left, right = grids["line.0.quantity"], grids["line.1.quantity"]
+    pair_distance = (
+        sum(abs(a - b) for a, b in zip(left[0], right[0])) / len(left[0])
+        + 2.0 * sum(abs(a - b) for a, b in zip(left[1], right[1])) / 4
+    )
+    assert 0 < pair_distance < 0.150
+
+
+def test_lane_family_drift_baseline_is_valid_leave_one_out(tmp_path):
+    from image_extraction_adapter import drift_monitor as dm
+
+    from run_e74_rescore import build_lane_family_drift_baseline, LANE_FAMILY_FONT
+    from synthetic_thermal_invoice import build_synthetic_glyph_bank
+
+    pages = [
+        render_lane_family_page(spec, LANE_FAMILY_FONT, 17, tmp_path / f"{spec['page_id']}.png",
+                                supersample=2, phase=0.0)
+        for spec in LANE_FAMILY_PAGES
+    ]
+    bank = tmp_path / "b.json"
+    build_synthetic_glyph_bank(pages, bank)
+    out = tmp_path / "b.drift.json"
+    baseline = build_lane_family_drift_baseline(pages, bank, out)
+    assert baseline["calibration"]["method"] == "leave_one_out_cross_config"
+    assert len(baseline["symbols"]) == 11
+    assert set(baseline["symbols"]) == set(dm.load_glyph_drift_baseline(out)["symbols"])
+    for entry in baseline["symbols"].values():
+        assert entry["bound"] >= 0
+        assert entry["sample_count"] == len(pages)
+
+
+def test_lane_family_arm_smoke_is_honest(monkeypatch, tmp_path):
+    """The arm must always report honest counts and the measured blockers;
+    it never claims extraction coverage that did not happen."""
+    import run_e74_rescore as mod
+
+    monkeypatch.setattr(mod, "LANE_FAMILY_PAGES", LANE_FAMILY_PAGES[:1])
+    monkeypatch.setattr(mod, "LANE_FAMILY_RENDER_CONFIGS", LANE_FAMILY_RENDER_CONFIGS[:1])
+    arm = collect_lane_family_arm(tmp_path)
+    assert arm["status"] == "OK"
+    assert arm["blockers"] == list(LANE_FAMILY_BLOCKERS)
+    assert arm["drift_calibration"] == "leave_one_out_cross_config (train pages only)"
+    assert len(arm["train_pages"]) == 1
+    row = arm["rasters"][0]
+    assert row["counts"]["extracted_but_wrong"] == 0
+    assert row["counts"]["extracted"] + row["counts"]["review"] + row["counts"]["missing"] == 9
+    assert row["raw_candidate_matches_on_scoreable"] >= 1  # real raw diagnostics, non-vacuous
+    for field in row["fields"]:
+        if field["classification"] == "REVIEW":
+            assert field["reason"]
+    if row["counts"]["extracted"] == 0:
+            assert "nothing was extracted" in row["gate"]["note"]
