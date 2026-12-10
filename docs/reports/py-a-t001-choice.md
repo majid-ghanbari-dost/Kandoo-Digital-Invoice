@@ -1,0 +1,1 @@
+PY-A T-001 choice: E-72 parity-vector publication integrity—pin the published R3 acceptance copy to the CI golden and clarify the scope of the historical pending status; base main `9eb536c422dc18743de7b95d2b263701315a9bf6`.
