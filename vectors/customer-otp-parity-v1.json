@@ -1,0 +1,1658 @@
+{
+  "schema_version": "kandoo.customer-otp-parity.v1",
+  "status": "PROPOSED parity vectors — the §5/§2/§3 rule SEMANTICS are PO-approved (Kandoo PRODUCT-LOGIC [M]); the wire vocabulary mirrors docs/vectors/customer-api-v1-2-proposed.json (PROPOSED, not an accepted contract) and the 'GENERIC' refusal mapping is proposed here. Test-only synthetic data.",
+  "description": "Golden parity vectors for the customer-link pairing and OTP path (PRODUCT-LOGIC §5, with §2's fixed link and §3's customer-number-switch exclusion). Each scenario starts from an empty engine with deterministic factories: every code is 000000 (wrong codes are 111111/222222), challenge ids are ch-1, ch-2, ... in issue order, session tokens are tok-1, tok-2, ... in verify order, and the clock starts at setup.clock_unix. Steps run in array order; expect objects are required subsets (objects subset, arrays and scalars exact).",
+  "harness_contract": {
+    "arrange": "Fresh CustomerOtpEngine per scenario with the scenario's policy_overrides (missing keys default to PRODUCT-LOGIC §5 values) and the deterministic factories above.",
+    "act": "Execute steps in array order; op names are the engine method names; 'advance_seconds' moves the injected clock.",
+    "assert": "Compare expect as the exact logical result projection: object fields are required subsets; arrays and scalars compare exactly.",
+    "http_mapping": "surface=http steps map to the PROPOSED customer API: request_code -> POST /v1/customer/otp/challenges (x-kandoo-device header, idempotency-key), verify_code -> POST /v1/customer/otp/challenges/{id}/verify, list_invoices -> GET /v1/customer/invoices, invoice_detail -> GET /v1/customer/invoices/{store}/{invoice}, logout -> DELETE /v1/customer/session. surface=engine steps are Hub/admin arrange operations outside the customer HTTP surface. Every §5 refusal (no invoice, no codes, locked, device budget) maps to the single PROPOSED wire reply 200 {\"status\": \"GENERIC\"} — the customer-API proposal does not define the generic reply yet; the required property (identical reply for every refusal reason, no SMS) is PO-approved §5 semantics.",
+    "security": "All phones, codes, tokens, devices and IPs are synthetic fixtures and must never be accepted by production configuration."
+  },
+  "setup": {
+    "phone_a": "+989120000001",
+    "phone_b": "+989120000002",
+    "phone_c": "+989120000003",
+    "device_1": "TEST-DEVICE-1",
+    "device_2": "TEST-DEVICE-2",
+    "ip_1": "192.0.2.10",
+    "ip_2": "192.0.2.11",
+    "store_1": "store-1",
+    "store_2": "store-2",
+    "otp": "000000",
+    "wrong_code": "111111",
+    "clock_unix": 1767323045,
+    "phone_d": "+989120000004"
+  },
+  "scenarios": [
+    {
+      "id": "fixed-link-has-no-invoice-identity",
+      "description": "§2: the SMS carries one fixed link; before OTP the page exposes no invoice identity.",
+      "steps": [
+        {
+          "id": "open",
+          "op": "open_fixed_link",
+          "args": {},
+          "surface": "engine",
+          "expect": {
+            "status": "OTP_SCREEN",
+            "link": "fixed",
+            "invoice_identity_exposed": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "request-gate-no-invoice",
+      "description": "§5: a number with no invoice gets no SMS and one generic reply, identical on every attempt.",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "gate-first",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_b}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          }
+        },
+        {
+          "id": "gate-second",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_b}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-codes-per-notification",
+      "description": "§5: each invoice-notification SMS grants two verification codes; the third request is generic until another notification (or the PO reset).",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "first-code",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "second-code",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge2": "challenge_id"
+          }
+        },
+        {
+          "id": "third-refused",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          }
+        },
+        {
+          "id": "budget-empty",
+          "op": "code_budget",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}"
+          },
+          "expect": {
+            "status": "OK",
+            "budget": 0
+          }
+        },
+        {
+          "id": "notify-again",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "third-code-after-notify",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        }
+      ]
+    },
+    {
+      "id": "issue-idempotent",
+      "description": "A repeated issue with the same idempotency key returns DUPLICATE with the same challenge and consumes no extra code.",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}",
+            "idempotency_key": "TEST-native-issue"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "issue-duplicate",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}",
+            "idempotency_key": "TEST-native-issue"
+          },
+          "expect": {
+            "status": "DUPLICATE",
+            "challenge_id": "{{challenge}}"
+          }
+        },
+        {
+          "id": "budget-after-duplicate",
+          "op": "code_budget",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}"
+          },
+          "expect": {
+            "status": "OK",
+            "budget": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "verify-flow-and-replay",
+      "description": "The happy verify path (same device), replay protection, and wrong-device rejection — mirroring the PROPOSED customer API steps.",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid",
+            "payable_rials": 25000
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify-wrong-device",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_2}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "INVALID"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "verify-replay",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "INVALID"
+          }
+        },
+        {
+          "id": "detail",
+          "op": "invoice_detail",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}",
+            "store_id": "{{store_1}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "store_id": "{{store_1}}",
+              "invoice_id": "inv-a1",
+              "display_number": 7,
+              "payable_rials": 25000,
+              "line_items": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "wrong-entries-lock",
+      "description": "§5: 3 wrong entries lock the number; afterwards requests and verifies get the generic reply; the PO admin reset releases it.",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "wrong-1",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{wrong_code}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "INVALID"
+          }
+        },
+        {
+          "id": "wrong-2",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "222222",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "INVALID"
+          }
+        },
+        {
+          "id": "wrong-3",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "333333",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "INVALID"
+          }
+        },
+        {
+          "id": "locked-count",
+          "op": "wrong_entries",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}"
+          },
+          "expect": {
+            "status": "OK",
+            "count": 3
+          }
+        },
+        {
+          "id": "locked-request",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          }
+        },
+        {
+          "id": "locked-verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          }
+        },
+        {
+          "id": "po-reset",
+          "op": "admin_reset_counter",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}"
+          },
+          "expect": {
+            "status": "COUNTER_RESET",
+            "code_budget": 2
+          }
+        },
+        {
+          "id": "request-after-reset",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        }
+      ],
+      "policy_overrides": {
+        "ip_requests_per_window": 50
+      }
+    },
+    {
+      "id": "device-number-budget",
+      "description": "§5: one device may try at most 3 different numbers per day; every attempt counts even for numbers without invoices; the same number again is fine; another device has its own budget.",
+      "policy_overrides": {
+        "ip_requests_per_window": 50
+      },
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "setup-b",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-b1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 8,
+            "phone": "{{phone_b}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify-a",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "notify-b",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_b}}",
+            "invoice_id": "inv-b1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "setup-d",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-d1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 10,
+            "phone": "{{phone_d}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify-d",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_d}}",
+            "invoice_id": "inv-d1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "number-1",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        },
+        {
+          "id": "number-2",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_b}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        },
+        {
+          "id": "number-3-no-invoice",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_c}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          }
+        },
+        {
+          "id": "number-4-refused",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_d}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_2}}"
+          },
+          "expect": {
+            "status": "GENERIC"
+          },
+          "description-note": "4th distinct number for this device: refused even with invoices and codes"
+        },
+        {
+          "id": "same-number-still-fine",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_b}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_2}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        },
+        {
+          "id": "other-device-own-budget-ok",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_d}}",
+            "device": "{{device_2}}",
+            "ip": "{{ip_2}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        }
+      ]
+    },
+    {
+      "id": "per-ip-limit",
+      "description": "§5 per-IP limits: a configurable request budget per window per peer; RATE_LIMITED carries the retry hint (throttle-vector vocabulary).",
+      "policy_overrides": {
+        "ip_requests_per_window": 2,
+        "ip_window_seconds": 60
+      },
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "notify-2",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "req-1",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        },
+        {
+          "id": "req-2",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        },
+        {
+          "id": "req-3-limited",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "RATE_LIMITED",
+            "retry_after_seconds": 60
+          }
+        },
+        {
+          "id": "other-peer-fine",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_2}}",
+            "ip": "{{ip_2}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        },
+        {
+          "id": "advance",
+          "op": "advance_seconds",
+          "surface": "engine",
+          "args": {
+            "seconds": 61
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "window-rolled",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          }
+        }
+      ]
+    },
+    {
+      "id": "verified-device-remembered",
+      "description": "§5: a verified device is remembered. The precise privilege of a remembered device is unspecified; these vectors pin only the remembered state and invent no behavior.",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "remembered-yes",
+          "op": "is_verified_device",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}"
+          },
+          "expect": {
+            "remembered": true
+          }
+        },
+        {
+          "id": "remembered-no",
+          "op": "is_verified_device",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_2}}"
+          },
+          "expect": {
+            "remembered": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-logout-replay",
+      "description": "Logout revokes the session; a revoked or replayed token is UNAUTHENTICATED (mirrors the PROPOSED customer API logout steps).",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "list-before-logout",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "logout",
+          "op": "logout",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "REVOKED"
+          }
+        },
+        {
+          "id": "revoked-session",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "UNAUTHENTICATED"
+          }
+        },
+        {
+          "id": "logout-replay",
+          "op": "logout",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "UNAUTHENTICATED"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pairing-list-grouped-with-badges",
+      "description": "§5 pairing outcome: after OTP the fixed link session shows all invoices of that number grouped by store with badges (paid / balance due / new) and a banner naming the stores with new invoices. Transition interpretation (PROPOSED): an invoice is 'new' until opened in invoice_detail.",
+      "steps": [
+        {
+          "id": "setup-a1",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "setup-a2",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a2",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 8,
+            "phone": "{{phone_a}}",
+            "payment_status": "balance_due"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "setup-a3",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a3",
+            "store_id": "{{store_2}}",
+            "store_name": "TEST Store 2",
+            "display_number": 9,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a3"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "first-list",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "OK",
+            "stores": [
+              {
+                "store_id": "{{store_1}}",
+                "store_name": "TEST Store 1",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a1",
+                    "display_number": 7,
+                    "badge": "new"
+                  },
+                  {
+                    "invoice_id": "inv-a2",
+                    "display_number": 8,
+                    "badge": "new"
+                  }
+                ]
+              },
+              {
+                "store_id": "{{store_2}}",
+                "store_name": "TEST Store 2",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a3",
+                    "display_number": 9,
+                    "badge": "new"
+                  }
+                ]
+              }
+            ],
+            "banner_stores": [
+              "TEST Store 1",
+              "TEST Store 2"
+            ]
+          }
+        },
+        {
+          "id": "open-a1",
+          "op": "invoice_detail",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}",
+            "store_id": "{{store_1}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "second-list",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "OK",
+            "stores": [
+              {
+                "store_id": "{{store_1}}",
+                "store_name": "TEST Store 1",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a1",
+                    "display_number": 7,
+                    "badge": "paid"
+                  },
+                  {
+                    "invoice_id": "inv-a2",
+                    "display_number": 8,
+                    "badge": "new"
+                  }
+                ]
+              },
+              {
+                "store_id": "{{store_2}}",
+                "store_name": "TEST Store 2",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a3",
+                    "display_number": 9,
+                    "badge": "new"
+                  }
+                ]
+              }
+            ],
+            "banner_stores": [
+              "TEST Store 1",
+              "TEST Store 2"
+            ]
+          }
+        },
+        {
+          "id": "open-a2",
+          "op": "invoice_detail",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}",
+            "store_id": "{{store_1}}",
+            "invoice_id": "inv-a2"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "open-a3",
+          "op": "invoice_detail",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}",
+            "store_id": "{{store_2}}",
+            "invoice_id": "inv-a3"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "third-list-no-banner",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "OK",
+            "stores": [
+              {
+                "store_id": "{{store_1}}",
+                "store_name": "TEST Store 1",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a1",
+                    "display_number": 7,
+                    "badge": "paid"
+                  },
+                  {
+                    "invoice_id": "inv-a2",
+                    "display_number": 8,
+                    "badge": "balance_due"
+                  }
+                ]
+              },
+              {
+                "store_id": "{{store_2}}",
+                "store_name": "TEST Store 2",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a3",
+                    "display_number": 9,
+                    "badge": "paid"
+                  }
+                ]
+              }
+            ],
+            "banner_stores": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-number-switch-exclusion",
+      "description": "§3 (2026-12-01): a sale with the customer-number switch OFF gets no digital invoice, no SMS, and never appears in the customer app — even for a customer whose other invoices are visible.",
+      "steps": [
+        {
+          "id": "print-only",
+          "op": "register_print_only_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-x1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 99
+          },
+          "expect": {
+            "status": "PRINT_ONLY",
+            "digital_invoice": false,
+            "sms": false
+          }
+        },
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "list-hides-print-only",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "OK",
+            "stores": [
+              {
+                "store_id": "{{store_1}}",
+                "store_name": "TEST Store 1",
+                "invoices": [
+                  {
+                    "invoice_id": "inv-a1",
+                    "display_number": 7,
+                    "badge": "new"
+                  }
+                ]
+              }
+            ],
+            "banner_stores": [
+              "TEST Store 1"
+            ]
+          }
+        },
+        {
+          "id": "detail-of-print-only",
+          "op": "invoice_detail",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}",
+            "store_id": "{{store_1}}",
+            "invoice_id": "inv-x1"
+          },
+          "expect": {
+            "status": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "id": "foreign-invoice-not-found",
+      "description": "A session for one number can never read another number's invoice (uniform NOT_FOUND).",
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "setup-b",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-b1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 8,
+            "phone": "{{phone_b}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "foreign",
+          "op": "invoice_detail",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}",
+            "store_id": "{{store_1}}",
+            "invoice_id": "inv-b1"
+          },
+          "expect": {
+            "status": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "id": "session-ttl-expiry",
+      "description": "A session expires after the configured TTL (configurable value, §5 'all values configurable'); an expired token is UNAUTHENTICATED.",
+      "policy_overrides": {
+        "session_ttl_seconds": 120
+      },
+      "steps": [
+        {
+          "id": "setup-a",
+          "op": "register_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-a1",
+            "store_id": "{{store_1}}",
+            "store_name": "TEST Store 1",
+            "display_number": 7,
+            "phone": "{{phone_a}}",
+            "payment_status": "paid"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "notify",
+          "op": "notification_sent",
+          "surface": "engine",
+          "args": {
+            "phone": "{{phone_a}}",
+            "invoice_id": "inv-a1"
+          },
+          "expect": {
+            "status": "NOTIFICATION_RECORDED",
+            "codes_granted": 2
+          }
+        },
+        {
+          "id": "issue",
+          "op": "request_code",
+          "surface": "http",
+          "args": {
+            "phone": "{{phone_a}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OTP_SENT"
+          },
+          "capture": {
+            "challenge": "challenge_id"
+          }
+        },
+        {
+          "id": "verify",
+          "op": "verify_code",
+          "surface": "http",
+          "args": {
+            "challenge_id": "{{challenge}}",
+            "code": "{{otp}}",
+            "device": "{{device_1}}",
+            "ip": "{{ip_1}}"
+          },
+          "expect": {
+            "status": "OK"
+          },
+          "capture": {
+            "session": "token"
+          }
+        },
+        {
+          "id": "advance",
+          "op": "advance_seconds",
+          "surface": "engine",
+          "args": {
+            "seconds": 121
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "expired",
+          "op": "list_invoices",
+          "surface": "http",
+          "args": {
+            "token": "{{session}}"
+          },
+          "expect": {
+            "status": "UNAUTHENTICATED"
+          }
+        }
+      ]
+    }
+  ]
+}
