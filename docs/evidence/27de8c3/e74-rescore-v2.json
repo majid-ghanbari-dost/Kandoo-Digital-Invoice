@@ -1,0 +1,945 @@
+{
+  "schema_version": "e74.two-raster-rescore.v2",
+  "task": "PY-B T-001 + T-002 — E-74 re-score on both rasters + synthetic-family extension",
+  "methodology": "strict ORDER-17 methodology on the two fixed rasters: no scoring raster is training data; extract_pipeline_v0(..., evaluation=True) keeps the leakage guard on; default Glyph template bank + repository drift baseline; no threshold changes. T-002 synthetic-family arm: three generated train pages build a family Glyph bank + E-28 drift baseline; the generated holdout page is scored under the same leakage guard.",
+  "honesty_label": "lane-synthetic-01 and the synthetic-family arm are SYNTHETIC/FICTIONAL (Manager Ruling 3); invoice-34 labels follow the corrected PO ruling R-009. These are extraction-gate mechanics numbers, not a real-world accuracy claim.",
+  "rasters": [
+    {
+      "raster": "samples/real-layout-fictional/invoice-34.png",
+      "raster_sha256": "f02033ee8ac274fd54546d4aa63516a99872517684c6904f27f894557c6c8cfb",
+      "synthetic": false,
+      "raster_note": null,
+      "pipeline_status": "REVIEW",
+      "pipeline_reason": "onboarding required",
+      "layout": {
+        "status": "OK",
+        "row_count": 4
+      },
+      "expected_fields": 9,
+      "scoreable_fields": 5,
+      "not_scored_fields": {
+        "line.0.total": "label conflict with independent reference read (Decision 27)",
+        "line.1.total": "label conflict with independent reference read (Decision 27)",
+        "line.3.quantity": "label conflict with independent reference read (Decision 27)",
+        "line.3.total": "label conflict with independent reference read (Decision 27)"
+      },
+      "counts": {
+        "extracted": 0,
+        "correct": 0,
+        "extracted_but_wrong": 0,
+        "review": 5,
+        "missing": 0
+      },
+      "raw_candidate_matches_on_scoreable": 4,
+      "arithmetic_gate": "ArithmeticGateReport(passed=True, reason=None, line_sum=49547706, payable=49547706, extra_amounts=0, checked_fields=('line.0.total', 'line.1.total', 'line.2.total', 'line.3.total', 'invoice.payable'))",
+      "glyph_drift": {
+        "status": "REVIEW",
+        "reason": "onboarding required",
+        "triggered_symbols": [
+          "۰",
+          "۱",
+          "۶"
+        ],
+        "mean_distance_by_symbol": {
+          ",": {
+            "mean_distance": 6.67e-06,
+            "glyph_count": 10,
+            "baseline_mean": 7.86e-06,
+            "bound": 0.00643404,
+            "absolute_delta": 1.19e-06
+          },
+          "۰": {
+            "mean_distance": 1.111e-05,
+            "glyph_count": 3,
+            "baseline_mean": 5.94e-06,
+            "bound": 1.55e-06,
+            "absolute_delta": 5.17e-06
+          },
+          "۱": {
+            "mean_distance": 1.905e-05,
+            "glyph_count": 6,
+            "baseline_mean": 9.42e-06,
+            "bound": 2.48e-06,
+            "absolute_delta": 9.63e-06
+          },
+          "۲": {
+            "mean_distance": 1.685e-05,
+            "glyph_count": 13,
+            "baseline_mean": 5.9e-05,
+            "bound": 0.00399656,
+            "absolute_delta": 4.215e-05
+          },
+          "۳": {
+            "mean_distance": 3.413e-05,
+            "glyph_count": 1,
+            "baseline_mean": 4.154e-05,
+            "bound": 0.0019873,
+            "absolute_delta": 7.41e-06
+          },
+          "۴": {
+            "mean_distance": 5e-05,
+            "glyph_count": 3,
+            "baseline_mean": 4.258e-05,
+            "bound": 0.00588463,
+            "absolute_delta": 7.42e-06
+          },
+          "۵": {
+            "mean_distance": 4.074e-05,
+            "glyph_count": 6,
+            "baseline_mean": 4.928e-05,
+            "bound": 0.00861828,
+            "absolute_delta": 8.54e-06
+          },
+          "۶": {
+            "mean_distance": 0.01366508,
+            "glyph_count": 9,
+            "baseline_mean": 7.262e-05,
+            "bound": 2.738e-05,
+            "absolute_delta": 0.01359246
+          },
+          "۷": {
+            "mean_distance": 5e-05,
+            "glyph_count": 2,
+            "baseline_mean": 4.001e-05,
+            "bound": 0.0037213,
+            "absolute_delta": 9.99e-06
+          },
+          "۹": {
+            "mean_distance": 6.667e-05,
+            "glyph_count": 1,
+            "baseline_mean": 3.333e-05,
+            "bound": 0.00594524,
+            "absolute_delta": 3.334e-05
+          }
+        }
+      },
+      "gate": {
+        "name": "EXTRACTED-but-wrong = 0",
+        "extracted_but_wrong": 0,
+        "extracted_fields": 0,
+        "result": "NOT MET (vacuous at zero coverage)",
+        "note": "EXTRACTED-but-wrong = 0 holds only because nothing was extracted"
+      },
+      "fields": [
+        {
+          "field": "invoice.payable",
+          "label": "49547790",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۴۹,۵۴۷,۷۰۶",
+          "normalized_candidate": "49547706",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.0.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲",
+          "normalized_candidate": "2",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.0.total",
+          "label": "12926922",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۱۲,۶۲۶,۲۶۲",
+          "normalized_candidate": "12626262",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.1.quantity",
+          "label": "6",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۶",
+          "normalized_candidate": "6",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.1.total",
+          "label": "12159159",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۱۲,۱۵۶,۱۵۶",
+          "normalized_candidate": "12156156",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.2.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲",
+          "normalized_candidate": "2",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.2.total",
+          "label": "12525252",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۱۲,۵۲۵,۲۵۲",
+          "normalized_candidate": "12525252",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.3.quantity",
+          "label": "9",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۶",
+          "normalized_candidate": "6",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.3.total",
+          "label": "12440096",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۱۲,۲۴۰,۰۳۶",
+          "normalized_candidate": "12240036",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        }
+      ]
+    },
+    {
+      "raster": "samples/real-layout-fictional/lane-synthetic-01/lane-synthetic-01.png",
+      "raster_sha256": "55acad10c41c9b5e7e4aee89fddedd93083f23e0ffec65eef059b1c452974d61",
+      "synthetic": true,
+      "raster_note": null,
+      "pipeline_status": "REVIEW",
+      "pipeline_reason": "onboarding required",
+      "layout": {
+        "status": "OK",
+        "row_count": 4
+      },
+      "expected_fields": 9,
+      "scoreable_fields": 9,
+      "not_scored_fields": {},
+      "counts": {
+        "extracted": 0,
+        "correct": 0,
+        "extracted_but_wrong": 0,
+        "review": 9,
+        "missing": 0
+      },
+      "raw_candidate_matches_on_scoreable": 0,
+      "arithmetic_gate": "ArithmeticGateReport(passed=False, reason=\"line.0.total '?????????' is not a well-formed amount\", line_sum=None, payable=None, extra_amounts=0, checked_fields=('line.0.total', 'line.1.total', 'line.2.total', 'line.3.total', 'invoice.payable'))",
+      "glyph_drift": {
+        "status": "REVIEW",
+        "reason": "onboarding required",
+        "triggered_symbols": [
+          ",",
+          "۰",
+          "۱",
+          "۳",
+          "۵",
+          "۷",
+          "۸"
+        ],
+        "mean_distance_by_symbol": {
+          ",": {
+            "mean_distance": 0.40357212,
+            "glyph_count": 9,
+            "baseline_mean": 7.86e-06,
+            "bound": 0.00643404,
+            "absolute_delta": 0.40356426
+          },
+          "۰": {
+            "mean_distance": 0.46884356,
+            "glyph_count": 18,
+            "baseline_mean": 5.94e-06,
+            "bound": 1.55e-06,
+            "absolute_delta": 0.46883762
+          },
+          "۱": {
+            "mean_distance": 0.32399924,
+            "glyph_count": 5,
+            "baseline_mean": 9.42e-06,
+            "bound": 2.48e-06,
+            "absolute_delta": 0.32398982
+          },
+          "۳": {
+            "mean_distance": 0.34347565,
+            "glyph_count": 10,
+            "baseline_mean": 4.154e-05,
+            "bound": 0.0019873,
+            "absolute_delta": 0.34343411
+          },
+          "۵": {
+            "mean_distance": 0.35683261,
+            "glyph_count": 1,
+            "baseline_mean": 4.928e-05,
+            "bound": 0.00861828,
+            "absolute_delta": 0.35678333
+          },
+          "۷": {
+            "mean_distance": 0.55487937,
+            "glyph_count": 3,
+            "baseline_mean": 4.001e-05,
+            "bound": 0.0037213,
+            "absolute_delta": 0.55483936
+          },
+          "۸": {
+            "mean_distance": 0.39466429,
+            "glyph_count": 1,
+            "baseline_mean": 3.218e-05,
+            "bound": 0.00357155,
+            "absolute_delta": 0.39463211
+          }
+        }
+      },
+      "gate": {
+        "name": "EXTRACTED-but-wrong = 0",
+        "extracted_but_wrong": 0,
+        "extracted_fields": 0,
+        "result": "NOT MET (vacuous at zero coverage)",
+        "note": "EXTRACTED-but-wrong = 0 holds only because nothing was extracted"
+      },
+      "fields": [
+        {
+          "field": "invoice.payable",
+          "label": "10312000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "??????????",
+          "normalized_candidate": "??????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.320 exceeds 0.250; glyph 2 not accepted: distance 0.467 exceeds 0.250; glyph 3 not accepted: distance 0.399 exceeds 0.250; glyph 4 not accepted: distance 0.345 exceeds 0.250; glyph 5 not accepted: distance 0.320 exceeds 0.250; glyph 6 not accepted: distance 0.365 exceeds 0.250; glyph 7 not accepted: distance 0.399 exceeds 0.250; glyph 8 not accepted: distance 0.467 exceeds 0.250; glyph 9 not accepted: distance 0.467 exceeds 0.250; glyph 10 not accepted: distance 0.467 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.0.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.354 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.0.total",
+          "label": "3180000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?????????",
+          "normalized_candidate": "?????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.334 exceeds 0.250; glyph 2 not accepted: distance 0.413 exceeds 0.250; glyph 3 not accepted: distance 0.313 exceeds 0.250; glyph 4 not accepted: distance 0.395 exceeds 0.250; glyph 5 not accepted: distance 0.467 exceeds 0.250; glyph 6 not accepted: distance 0.413 exceeds 0.250; glyph 7 not accepted: distance 0.467 exceeds 0.250; glyph 8 not accepted: distance 0.467 exceeds 0.250; glyph 9 not accepted: distance 0.467 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.1.quantity",
+          "label": "3",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.345 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.1.total",
+          "label": "987000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "??????",
+          "normalized_candidate": "??????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: component too wide for one glyph (touching glyphs?); distance 1.036 exceeds 0.250; glyph 2 not accepted: distance 0.332 exceeds 0.250; glyph 3 not accepted: distance 0.394 exceeds 0.250; glyph 4 not accepted: distance 0.472 exceeds 0.250; glyph 5 not accepted: distance 0.472 exceeds 0.250; glyph 6 not accepted: distance 0.472 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.2.quantity",
+          "label": "1",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.313 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.2.total",
+          "label": "1425000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?????????",
+          "normalized_candidate": "?????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.354 exceeds 0.250; glyph 2 not accepted: distance 0.394 exceeds 0.250; glyph 3 not accepted: distance 0.311 exceeds 0.250; glyph 4 not accepted: distance 0.378 exceeds 0.250; glyph 5 not accepted: distance 0.357 exceeds 0.250; glyph 6 not accepted: distance 0.394 exceeds 0.250; glyph 7 not accepted: distance 0.472 exceeds 0.250; glyph 8 not accepted: distance 0.472 exceeds 0.250; glyph 9 not accepted: distance 0.472 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.3.quantity",
+          "label": "4",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.251 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.3.total",
+          "label": "4720000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?????????",
+          "normalized_candidate": "?????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.387 exceeds 0.250; glyph 2 not accepted: distance 0.413 exceeds 0.250; glyph 3 not accepted: distance 0.296 exceeds 0.250; glyph 4 not accepted: distance 0.365 exceeds 0.250; glyph 5 not accepted: distance 0.467 exceeds 0.250; glyph 6 not accepted: distance 0.413 exceeds 0.250; glyph 7 not accepted: distance 0.467 exceeds 0.250; glyph 8 not accepted: distance 0.467 exceeds 0.250; glyph 9 not accepted: distance 0.467 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        }
+      ]
+    },
+    {
+      "raster": "e74-holdout-1.png",
+      "raster_sha256": "ba6c06dccd5875db53fbbe550183171db8a36b70af6a10f13070f447fccc2594",
+      "synthetic": true,
+      "raster_note": "T-002 synthetic-family holdout, generated at runtime by scripts/synthetic_thermal_invoice.py (SYNTHETIC/FICTIONAL, Manager Ruling 3); bank trained on e74-train-1/2/3 only; the holdout is never training data (leakage guard on)",
+      "pipeline_status": "AUTO_CANDIDATE",
+      "pipeline_reason": "All emitted numeric cells are EXTRACTED and the arithmetic gate passed.",
+      "layout": {
+        "status": "OK",
+        "row_count": 4
+      },
+      "expected_fields": 9,
+      "scoreable_fields": 9,
+      "not_scored_fields": {},
+      "counts": {
+        "extracted": 9,
+        "correct": 9,
+        "extracted_but_wrong": 0,
+        "review": 0,
+        "missing": 0
+      },
+      "raw_candidate_matches_on_scoreable": 9,
+      "arithmetic_gate": "ArithmeticGateReport(passed=True, reason=None, line_sum=23975418, payable=23975418, extra_amounts=0, checked_fields=('line.0.total', 'line.1.total', 'line.2.total', 'line.3.total', 'invoice.payable'))",
+      "glyph_drift": {
+        "status": "CLEAR",
+        "reason": null,
+        "triggered_symbols": [],
+        "mean_distance_by_symbol": {
+          ",": {
+            "mean_distance": 3.571e-05,
+            "glyph_count": 10,
+            "baseline_mean": 3.571e-05,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۰": {
+            "mean_distance": 2.143e-05,
+            "glyph_count": 2,
+            "baseline_mean": 2.143e-05,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۱": {
+            "mean_distance": 2.143e-05,
+            "glyph_count": 4,
+            "baseline_mean": 2.143e-05,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۲": {
+            "mean_distance": 2.143e-05,
+            "glyph_count": 6,
+            "baseline_mean": 2.143e-05,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۳": {
+            "mean_distance": 7.14e-06,
+            "glyph_count": 4,
+            "baseline_mean": 7.14e-06,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۴": {
+            "mean_distance": 2.143e-05,
+            "glyph_count": 6,
+            "baseline_mean": 2.143e-05,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۵": {
+            "mean_distance": 2.143e-05,
+            "glyph_count": 4,
+            "baseline_mean": 2.143e-05,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۶": {
+            "mean_distance": 0.0,
+            "glyph_count": 2,
+            "baseline_mean": 0.0,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۷": {
+            "mean_distance": 7.14e-06,
+            "glyph_count": 4,
+            "baseline_mean": 7.14e-06,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۸": {
+            "mean_distance": 7.14e-06,
+            "glyph_count": 3,
+            "baseline_mean": 7.14e-06,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          },
+          "۹": {
+            "mean_distance": 7.14e-06,
+            "glyph_count": 5,
+            "baseline_mean": 7.14e-06,
+            "bound": 0.0,
+            "absolute_delta": 0.0
+          }
+        }
+      },
+      "gate": {
+        "name": "EXTRACTED-but-wrong = 0",
+        "extracted_but_wrong": 0,
+        "extracted_fields": 9,
+        "result": "PASS",
+        "note": "accepted fields all match their labels"
+      },
+      "fields": [
+        {
+          "field": "invoice.payable",
+          "label": "23975418",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲۳,۹۷۵,۴۱۸",
+          "normalized_candidate": "23975418",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.0.quantity",
+          "label": "4",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۴",
+          "normalized_candidate": "4",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.0.total",
+          "label": "4321098",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۴,۳۲۱,۰۹۸",
+          "normalized_candidate": "4321098",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.1.quantity",
+          "label": "7",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۷",
+          "normalized_candidate": "7",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.1.total",
+          "label": "7654321",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۷,۶۵۴,۳۲۱",
+          "normalized_candidate": "7654321",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.2.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲",
+          "normalized_candidate": "2",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.2.total",
+          "label": "2987654",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲,۹۸۷,۶۵۴",
+          "normalized_candidate": "2987654",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.3.quantity",
+          "label": "9",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۹",
+          "normalized_candidate": "9",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        },
+        {
+          "field": "line.3.total",
+          "label": "9012345",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۹,۰۱۲,۳۴۵",
+          "normalized_candidate": "9012345",
+          "raw_candidate_matches_label": true,
+          "classification": "EXTRACTED",
+          "cell_status": "EXTRACTED",
+          "reason": null
+        }
+      ]
+    }
+  ],
+  "synthetic_family_arm": {
+    "status": "OK",
+    "font": {
+      "family": "DejaVu Sans Mono",
+      "style": "Book",
+      "sha256": "0f5db4f1749979d961019838b160bec74abdf7f9eca69553fe1aa856bbff49a4"
+    },
+    "render": {
+      "numeric_px": 21,
+      "payable_px": 21,
+      "note": "family pages are rendered by render_family_page at 21px numeric (the E-20 default for proportional families): at the monospace default 18px the Persian pair 2/3 sits at classifier distance 0.091, below the frozen min_margin 0.150, and every 2/3 glyph is rejected as ambiguous; at 21px the pair measures 0.164-0.229 and clears the frozen threshold"
+    },
+    "expected_text": {
+      "invoice.payable": "۲۳,۹۷۵,۴۱۸",
+      "line.0.quantity": "۴",
+      "line.1.quantity": "۷",
+      "line.2.quantity": "۲",
+      "line.3.quantity": "۹",
+      "line.0.total": "۴,۳۲۱,۰۹۸",
+      "line.1.total": "۷,۶۵۴,۳۲۱",
+      "line.2.total": "۲,۹۸۷,۶۵۴",
+      "line.3.total": "۹,۰۱۲,۳۴۵"
+    },
+    "train_pages": [
+      {
+        "page_id": "e74-train-1",
+        "sha256": "eb5214de11468f6c1294c3cdf0cc3da57d7ebd792597d735940f2baf6e8b1caa"
+      },
+      {
+        "page_id": "e74-train-2",
+        "sha256": "d7dfa67344cd6c70281331b6803c42ddf6bb6b675fb521e233bc8e73cc7d8f0c"
+      },
+      {
+        "page_id": "e74-train-3",
+        "sha256": "0de5d470745f2fcc1ea583784a45948c564985e9cb5c9f4023a26756f6edf0f1"
+      }
+    ],
+    "bank": "glyph-templates.json",
+    "drift_baseline": "glyph-templates.drift.json",
+    "rasters": [
+      {
+        "raster": "e74-holdout-1.png",
+        "raster_sha256": "ba6c06dccd5875db53fbbe550183171db8a36b70af6a10f13070f447fccc2594",
+        "synthetic": true,
+        "raster_note": "T-002 synthetic-family holdout, generated at runtime by scripts/synthetic_thermal_invoice.py (SYNTHETIC/FICTIONAL, Manager Ruling 3); bank trained on e74-train-1/2/3 only; the holdout is never training data (leakage guard on)",
+        "pipeline_status": "AUTO_CANDIDATE",
+        "pipeline_reason": "All emitted numeric cells are EXTRACTED and the arithmetic gate passed.",
+        "layout": {
+          "status": "OK",
+          "row_count": 4
+        },
+        "expected_fields": 9,
+        "scoreable_fields": 9,
+        "not_scored_fields": {},
+        "counts": {
+          "extracted": 9,
+          "correct": 9,
+          "extracted_but_wrong": 0,
+          "review": 0,
+          "missing": 0
+        },
+        "raw_candidate_matches_on_scoreable": 9,
+        "arithmetic_gate": "ArithmeticGateReport(passed=True, reason=None, line_sum=23975418, payable=23975418, extra_amounts=0, checked_fields=('line.0.total', 'line.1.total', 'line.2.total', 'line.3.total', 'invoice.payable'))",
+        "glyph_drift": {
+          "status": "CLEAR",
+          "reason": null,
+          "triggered_symbols": [],
+          "mean_distance_by_symbol": {
+            ",": {
+              "mean_distance": 3.571e-05,
+              "glyph_count": 10,
+              "baseline_mean": 3.571e-05,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۰": {
+              "mean_distance": 2.143e-05,
+              "glyph_count": 2,
+              "baseline_mean": 2.143e-05,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۱": {
+              "mean_distance": 2.143e-05,
+              "glyph_count": 4,
+              "baseline_mean": 2.143e-05,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۲": {
+              "mean_distance": 2.143e-05,
+              "glyph_count": 6,
+              "baseline_mean": 2.143e-05,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۳": {
+              "mean_distance": 7.14e-06,
+              "glyph_count": 4,
+              "baseline_mean": 7.14e-06,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۴": {
+              "mean_distance": 2.143e-05,
+              "glyph_count": 6,
+              "baseline_mean": 2.143e-05,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۵": {
+              "mean_distance": 2.143e-05,
+              "glyph_count": 4,
+              "baseline_mean": 2.143e-05,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۶": {
+              "mean_distance": 0.0,
+              "glyph_count": 2,
+              "baseline_mean": 0.0,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۷": {
+              "mean_distance": 7.14e-06,
+              "glyph_count": 4,
+              "baseline_mean": 7.14e-06,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۸": {
+              "mean_distance": 7.14e-06,
+              "glyph_count": 3,
+              "baseline_mean": 7.14e-06,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            },
+            "۹": {
+              "mean_distance": 7.14e-06,
+              "glyph_count": 5,
+              "baseline_mean": 7.14e-06,
+              "bound": 0.0,
+              "absolute_delta": 0.0
+            }
+          }
+        },
+        "gate": {
+          "name": "EXTRACTED-but-wrong = 0",
+          "extracted_but_wrong": 0,
+          "extracted_fields": 9,
+          "result": "PASS",
+          "note": "accepted fields all match their labels"
+        },
+        "fields": [
+          {
+            "field": "invoice.payable",
+            "label": "23975418",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۲۳,۹۷۵,۴۱۸",
+            "normalized_candidate": "23975418",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.0.quantity",
+            "label": "4",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۴",
+            "normalized_candidate": "4",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.0.total",
+            "label": "4321098",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۴,۳۲۱,۰۹۸",
+            "normalized_candidate": "4321098",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.1.quantity",
+            "label": "7",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۷",
+            "normalized_candidate": "7",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.1.total",
+            "label": "7654321",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۷,۶۵۴,۳۲۱",
+            "normalized_candidate": "7654321",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.2.quantity",
+            "label": "2",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۲",
+            "normalized_candidate": "2",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.2.total",
+            "label": "2987654",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۲,۹۸۷,۶۵۴",
+            "normalized_candidate": "2987654",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.3.quantity",
+            "label": "9",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۹",
+            "normalized_candidate": "9",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          },
+          {
+            "field": "line.3.total",
+            "label": "9012345",
+            "scoreable": true,
+            "not_scored_reason": null,
+            "raw_candidate": "۹,۰۱۲,۳۴۵",
+            "normalized_candidate": "9012345",
+            "raw_candidate_matches_label": true,
+            "classification": "EXTRACTED",
+            "cell_status": "EXTRACTED",
+            "reason": null
+          }
+        ]
+      }
+    ]
+  },
+  "combined_gate": {
+    "name": "EXTRACTED-but-wrong = 0",
+    "extracted_but_wrong": 0,
+    "extracted_fields": 9,
+    "result": "PASS",
+    "note": "accepted fields all match their labels; coverage is real but scoped — see coverage_by_raster (the synthetic-family holdout arm only)",
+    "scoreable_fields": 23,
+    "coverage_by_raster": {
+      "samples/real-layout-fictional/invoice-34.png": 0,
+      "samples/real-layout-fictional/lane-synthetic-01/lane-synthetic-01.png": 0,
+      "e74-holdout-1.png": 9
+    }
+  }
+}

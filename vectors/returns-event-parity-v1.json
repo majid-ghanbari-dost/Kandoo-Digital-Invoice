@@ -1,0 +1,1128 @@
+{
+  "schema_version": "kandoo.returns-event-parity.v1",
+  "status": "PROPOSED parity vectors — the §3/§8/§13 rule SEMANTICS are PO-approved (Kandoo PRODUCT-LOGIC [M]: 'cancel and return are new events, never deletion or edit of the original'); derived status names (partially_returned/returned), the sales/receivable arithmetic conventions, and the error codes are PROPOSED interpretations. Test-only synthetic data.",
+  "description": "Golden parity vectors for the returns/cancel event model (PRODUCT-LOGIC §3 with §8 derived accounting, §13 return details, and the §3 customer-number-switch exclusion). Each scenario starts from an empty append-only InvoiceEventLog with an injected clock at setup.clock_unix. Steps run in array order; expect objects are required subsets (objects subset, arrays and scalars exact).",
+  "harness_contract": {
+    "arrange": "Fresh InvoiceEventLog per scenario (injected clock at setup.clock_unix).",
+    "act": "Execute steps in array order; op names are the engine method names.",
+    "assert": "Compare expect as the exact logical result projection: object fields are required subsets; arrays and scalars compare exactly.",
+    "inspection_ops": "event_count/event_types/event_payload are read-only projections over the append-only log (surface=engine).",
+    "security": "All ids, amounts and names are synthetic fixtures; nothing here is a real-world accuracy or accounting claim."
+  },
+  "setup": {
+    "phone": "+989120000001",
+    "clock_unix": 1767323045
+  },
+  "scenarios": [
+    {
+      "id": "no-display-number-before-issue",
+      "description": "§3 [C]: no display number before issue; issuing assigns one per store.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "view-draft",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "display_number": null,
+              "derived_status": "draft"
+            }
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "view-issued",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "display_number": 1,
+              "derived_status": "issued"
+            }
+          }
+        },
+        {
+          "id": "reissue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "already_issued"
+          }
+        },
+        {
+          "id": "second-invoice-next-number",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-2",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "issue-2",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-2"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancel-is-a-new-event",
+      "description": "§3: cancel is a new event, never deletion or edit of the original; a second cancel is refused.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "count-before",
+          "op": "event_count",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "count": 2
+          }
+        },
+        {
+          "id": "cancel",
+          "op": "cancel_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "reason": "operator request"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "count-after",
+          "op": "event_count",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "count": 3
+          }
+        },
+        {
+          "id": "types",
+          "op": "event_types",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "event_types": [
+              "invoice_drafted",
+              "invoice_issued",
+              "invoice_cancelled"
+            ]
+          }
+        },
+        {
+          "id": "draft-payload-unchanged",
+          "op": "event_payload",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "seq": 1
+          },
+          "expect": {
+            "status": "OK",
+            "payload": {
+              "store_id": "store-1",
+              "phone": "{{phone}}",
+              "lines": [
+                [
+                  "l1",
+                  "Item",
+                  1,
+                  25000
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "id": "view",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "derived_status": "cancelled",
+              "display_number": 1
+            }
+          }
+        },
+        {
+          "id": "double-cancel",
+          "op": "cancel_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "already_cancelled"
+          }
+        }
+      ]
+    },
+    {
+      "id": "return-full-with-details",
+      "description": "§3/§13: a return is a new event with details; the derived status becomes 'returned' and the original is untouched.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item one",
+                2,
+                60000
+              ],
+              [
+                "l2",
+                "Item two",
+                1,
+                40000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "return",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 100000,
+            "lines": [
+              [
+                "l1",
+                60000
+              ],
+              [
+                "l2",
+                40000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "view",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "derived_status": "returned",
+              "payable_rials": 100000,
+              "returned_rials": 100000,
+              "net_sale_rials": 0,
+              "remaining_balance_rials": 0
+            }
+          }
+        },
+        {
+          "id": "types",
+          "op": "event_types",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "event_types": [
+              "invoice_drafted",
+              "invoice_issued",
+              "return_recorded"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "return-partial-then-full",
+      "description": "Two returns with details sum to the payable: partially_returned then returned; each is its own event.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item one",
+                2,
+                60000
+              ],
+              [
+                "l2",
+                "Item two",
+                1,
+                40000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "return-1",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 40000,
+            "lines": [
+              [
+                "l2",
+                40000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "view-1",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "derived_status": "partially_returned",
+              "returned_rials": 40000,
+              "net_sale_rials": 60000
+            }
+          }
+        },
+        {
+          "id": "return-2",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 60000,
+            "lines": [
+              [
+                "l1",
+                60000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "view-2",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "derived_status": "returned",
+              "returned_rials": 100000,
+              "net_sale_rials": 0
+            }
+          }
+        },
+        {
+          "id": "count",
+          "op": "event_count",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "payments-and-remaining-balance",
+      "description": "§3 payment methods with the remaining balance recorded (derived); no event ever edits the invoice.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                2,
+                100000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "pay-cash",
+          "op": "record_payment",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 40000,
+            "method": "cash"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "pay-credit",
+          "op": "record_payment",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 20000,
+            "method": "credit"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "view",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "payable_rials": 100000,
+              "paid_rials": 60000,
+              "remaining_balance_rials": 40000
+            }
+          }
+        },
+        {
+          "id": "bad-method",
+          "op": "record_payment",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 1,
+            "method": "barter"
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "unknown_payment_method"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sms-only-with-number",
+      "description": "§3 (2026-12-01): a switch-OFF sale (phone=None) is issued without a number and never gets an SMS; numbered sales do.",
+      "steps": [
+        {
+          "id": "draft-no-number",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-x",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": null,
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "issue-x",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-x"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "sms-refused",
+          "op": "sms_sent",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-x"
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "no_customer_number"
+          }
+        },
+        {
+          "id": "draft-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Calibrated item one",
+                2,
+                50000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue-1",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 2
+          }
+        },
+        {
+          "id": "sms-ok",
+          "op": "sms_sent",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "view-1",
+          "op": "invoice_view",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "invoice": {
+              "derived_status": "sms_sent"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "return-cannot-exceed-payable",
+      "description": "PROPOSED guard: a sale cannot return more than it sold; line details must sum to the amount.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "over-return",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 30000
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "return_exceeds_payable"
+          }
+        },
+        {
+          "id": "line-mismatch",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 25000,
+            "lines": [
+              [
+                "l1",
+                20000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "line_amount_mismatch"
+          }
+        },
+        {
+          "id": "unknown-line",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 25000,
+            "lines": [
+              [
+                "l9",
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "unknown_line"
+          }
+        },
+        {
+          "id": "exact-return",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 25000,
+            "lines": [
+              [
+                "l1",
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancelled-excluded-from-store-sales",
+      "description": "PROPOSED convention (§8 derived views): cancelled invoices leave sales and receivables; the events remain.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "draft-2",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-2",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                2,
+                100000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-2"
+          }
+        },
+        {
+          "id": "issue-1",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "issue-2",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-2"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 2
+          }
+        },
+        {
+          "id": "cancel-1",
+          "op": "cancel_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "sales",
+          "op": "store_sales",
+          "surface": "engine",
+          "args": {
+            "store_id": "store-1"
+          },
+          "expect": {
+            "status": "OK",
+            "gross_sales_rials": 100000,
+            "net_sales_rials": 100000,
+            "receivables_rials": 100000
+          }
+        }
+      ]
+    },
+    {
+      "id": "return-on-cancelled-refused",
+      "description": "PROPOSED guard: a cancelled invoice has nothing to return or pay; the refusal is an error code, not a silent drop.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "issue",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "cancel",
+          "op": "cancel_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "return-refused",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 1000
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "invoice_cancelled"
+          }
+        },
+        {
+          "id": "payment-refused",
+          "op": "record_payment",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 1000,
+            "method": "cash"
+          },
+          "expect": {
+            "status": "ERROR",
+            "error": "invoice_cancelled"
+          }
+        }
+      ]
+    },
+    {
+      "id": "append-only-sequence-integrity",
+      "description": "Every event carries a monotonic sequence and the derived event list preserves order across invoices.",
+      "steps": [
+        {
+          "id": "draft-inv-1",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-1"
+          }
+        },
+        {
+          "id": "draft-2",
+          "op": "draft_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-2",
+            "store_id": "store-1",
+            "store_name": "TEST Store 1",
+            "phone": "{{phone}}",
+            "lines": [
+              [
+                "l1",
+                "Item",
+                1,
+                25000
+              ]
+            ]
+          },
+          "expect": {
+            "status": "OK",
+            "invoice_id": "inv-2"
+          }
+        },
+        {
+          "id": "issue-1",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 1
+          }
+        },
+        {
+          "id": "issue-2",
+          "op": "issue_invoice",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-2"
+          },
+          "expect": {
+            "status": "OK",
+            "display_number": 2
+          }
+        },
+        {
+          "id": "return-1",
+          "op": "record_return",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "amount_rials": 25000
+          },
+          "expect": {
+            "status": "OK"
+          }
+        },
+        {
+          "id": "types-1",
+          "op": "event_types",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1"
+          },
+          "expect": {
+            "status": "OK",
+            "event_types": [
+              "invoice_drafted",
+              "invoice_issued",
+              "return_recorded"
+            ]
+          }
+        },
+        {
+          "id": "seq-of-last",
+          "op": "event_payload",
+          "surface": "engine",
+          "args": {
+            "invoice_id": "inv-1",
+            "seq": 5
+          },
+          "expect": {
+            "status": "OK",
+            "payload": {
+              "amount_rials": 25000,
+              "lines": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

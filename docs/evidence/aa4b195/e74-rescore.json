@@ -1,0 +1,445 @@
+{
+  "schema_version": "e74.two-raster-rescore.v1",
+  "task": "PY-B T-001 (dispatch 2026-12-09) — E-74 re-score on both rasters",
+  "methodology": "strict ORDER-17 methodology: no scoring raster is training data; extract_pipeline_v0(..., evaluation=True) keeps the leakage guard on; default Glyph template bank + repository drift baseline; no threshold changes",
+  "honesty_label": "lane-synthetic-01 is SYNTHETIC/FICTIONAL (Manager Ruling 3); invoice-34 labels follow the corrected PO ruling R-009. These are extraction-gate mechanics numbers, not a real-world accuracy claim.",
+  "rasters": [
+    {
+      "raster": "samples/real-layout-fictional/invoice-34.png",
+      "raster_sha256": "f02033ee8ac274fd54546d4aa63516a99872517684c6904f27f894557c6c8cfb",
+      "synthetic": false,
+      "pipeline_status": "REVIEW",
+      "pipeline_reason": "onboarding required",
+      "layout": {
+        "status": "OK",
+        "row_count": 4
+      },
+      "expected_fields": 9,
+      "scoreable_fields": 5,
+      "not_scored_fields": {
+        "line.0.total": "label conflict with independent reference read (Decision 27)",
+        "line.1.total": "label conflict with independent reference read (Decision 27)",
+        "line.3.quantity": "label conflict with independent reference read (Decision 27)",
+        "line.3.total": "label conflict with independent reference read (Decision 27)"
+      },
+      "counts": {
+        "extracted": 0,
+        "correct": 0,
+        "extracted_but_wrong": 0,
+        "review": 5,
+        "missing": 0
+      },
+      "raw_candidate_matches_on_scoreable": 4,
+      "arithmetic_gate": "ArithmeticGateReport(passed=True, reason=None, line_sum=49547706, payable=49547706, extra_amounts=0, checked_fields=('line.0.total', 'line.1.total', 'line.2.total', 'line.3.total', 'invoice.payable'))",
+      "glyph_drift": {
+        "status": "REVIEW",
+        "reason": "onboarding required",
+        "triggered_symbols": [
+          "۰",
+          "۱",
+          "۶"
+        ],
+        "mean_distance_by_symbol": {
+          ",": {
+            "mean_distance": 6.67e-06,
+            "glyph_count": 10,
+            "baseline_mean": 7.86e-06,
+            "bound": 0.00643404,
+            "absolute_delta": 1.19e-06
+          },
+          "۰": {
+            "mean_distance": 1.111e-05,
+            "glyph_count": 3,
+            "baseline_mean": 5.94e-06,
+            "bound": 1.55e-06,
+            "absolute_delta": 5.17e-06
+          },
+          "۱": {
+            "mean_distance": 1.905e-05,
+            "glyph_count": 6,
+            "baseline_mean": 9.42e-06,
+            "bound": 2.48e-06,
+            "absolute_delta": 9.63e-06
+          },
+          "۲": {
+            "mean_distance": 1.685e-05,
+            "glyph_count": 13,
+            "baseline_mean": 5.9e-05,
+            "bound": 0.00399656,
+            "absolute_delta": 4.215e-05
+          },
+          "۳": {
+            "mean_distance": 3.413e-05,
+            "glyph_count": 1,
+            "baseline_mean": 4.154e-05,
+            "bound": 0.0019873,
+            "absolute_delta": 7.41e-06
+          },
+          "۴": {
+            "mean_distance": 5e-05,
+            "glyph_count": 3,
+            "baseline_mean": 4.258e-05,
+            "bound": 0.00588463,
+            "absolute_delta": 7.42e-06
+          },
+          "۵": {
+            "mean_distance": 4.074e-05,
+            "glyph_count": 6,
+            "baseline_mean": 4.928e-05,
+            "bound": 0.00861828,
+            "absolute_delta": 8.54e-06
+          },
+          "۶": {
+            "mean_distance": 0.01366508,
+            "glyph_count": 9,
+            "baseline_mean": 7.262e-05,
+            "bound": 2.738e-05,
+            "absolute_delta": 0.01359246
+          },
+          "۷": {
+            "mean_distance": 5e-05,
+            "glyph_count": 2,
+            "baseline_mean": 4.001e-05,
+            "bound": 0.0037213,
+            "absolute_delta": 9.99e-06
+          },
+          "۹": {
+            "mean_distance": 6.667e-05,
+            "glyph_count": 1,
+            "baseline_mean": 3.333e-05,
+            "bound": 0.00594524,
+            "absolute_delta": 3.334e-05
+          }
+        }
+      },
+      "gate": {
+        "name": "EXTRACTED-but-wrong = 0",
+        "extracted_but_wrong": 0,
+        "extracted_fields": 0,
+        "result": "NOT MET (vacuous at zero coverage)",
+        "note": "EXTRACTED-but-wrong = 0 holds only because nothing was extracted"
+      },
+      "fields": [
+        {
+          "field": "invoice.payable",
+          "label": "49547790",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۴۹,۵۴۷,۷۰۶",
+          "normalized_candidate": "49547706",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.0.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲",
+          "normalized_candidate": "2",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.0.total",
+          "label": "12926922",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۱۲,۶۲۶,۲۶۲",
+          "normalized_candidate": "12626262",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.1.quantity",
+          "label": "6",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۶",
+          "normalized_candidate": "6",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.1.total",
+          "label": "12159159",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۱۲,۱۵۶,۱۵۶",
+          "normalized_candidate": "12156156",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.2.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۲",
+          "normalized_candidate": "2",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.2.total",
+          "label": "12525252",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "۱۲,۵۲۵,۲۵۲",
+          "normalized_candidate": "12525252",
+          "raw_candidate_matches_label": true,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.3.quantity",
+          "label": "9",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۶",
+          "normalized_candidate": "6",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        },
+        {
+          "field": "line.3.total",
+          "label": "12440096",
+          "scoreable": false,
+          "not_scored_reason": "label conflict with independent reference read (Decision 27)",
+          "raw_candidate": "۱۲,۲۴۰,۰۳۶",
+          "normalized_candidate": "12240036",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "onboarding required"
+        }
+      ]
+    },
+    {
+      "raster": "samples/real-layout-fictional/lane-synthetic-01/lane-synthetic-01.png",
+      "raster_sha256": "55acad10c41c9b5e7e4aee89fddedd93083f23e0ffec65eef059b1c452974d61",
+      "synthetic": true,
+      "pipeline_status": "REVIEW",
+      "pipeline_reason": "onboarding required",
+      "layout": {
+        "status": "OK",
+        "row_count": 4
+      },
+      "expected_fields": 9,
+      "scoreable_fields": 9,
+      "not_scored_fields": {},
+      "counts": {
+        "extracted": 0,
+        "correct": 0,
+        "extracted_but_wrong": 0,
+        "review": 9,
+        "missing": 0
+      },
+      "raw_candidate_matches_on_scoreable": 0,
+      "arithmetic_gate": "ArithmeticGateReport(passed=False, reason=\"line.0.total '?????????' is not a well-formed amount\", line_sum=None, payable=None, extra_amounts=0, checked_fields=('line.0.total', 'line.1.total', 'line.2.total', 'line.3.total', 'invoice.payable'))",
+      "glyph_drift": {
+        "status": "REVIEW",
+        "reason": "onboarding required",
+        "triggered_symbols": [
+          ",",
+          "۰",
+          "۱",
+          "۳",
+          "۵",
+          "۷",
+          "۸"
+        ],
+        "mean_distance_by_symbol": {
+          ",": {
+            "mean_distance": 0.40357212,
+            "glyph_count": 9,
+            "baseline_mean": 7.86e-06,
+            "bound": 0.00643404,
+            "absolute_delta": 0.40356426
+          },
+          "۰": {
+            "mean_distance": 0.46884356,
+            "glyph_count": 18,
+            "baseline_mean": 5.94e-06,
+            "bound": 1.55e-06,
+            "absolute_delta": 0.46883762
+          },
+          "۱": {
+            "mean_distance": 0.32399924,
+            "glyph_count": 5,
+            "baseline_mean": 9.42e-06,
+            "bound": 2.48e-06,
+            "absolute_delta": 0.32398982
+          },
+          "۳": {
+            "mean_distance": 0.34347565,
+            "glyph_count": 10,
+            "baseline_mean": 4.154e-05,
+            "bound": 0.0019873,
+            "absolute_delta": 0.34343411
+          },
+          "۵": {
+            "mean_distance": 0.35683261,
+            "glyph_count": 1,
+            "baseline_mean": 4.928e-05,
+            "bound": 0.00861828,
+            "absolute_delta": 0.35678333
+          },
+          "۷": {
+            "mean_distance": 0.55487937,
+            "glyph_count": 3,
+            "baseline_mean": 4.001e-05,
+            "bound": 0.0037213,
+            "absolute_delta": 0.55483936
+          },
+          "۸": {
+            "mean_distance": 0.39466429,
+            "glyph_count": 1,
+            "baseline_mean": 3.218e-05,
+            "bound": 0.00357155,
+            "absolute_delta": 0.39463211
+          }
+        }
+      },
+      "gate": {
+        "name": "EXTRACTED-but-wrong = 0",
+        "extracted_but_wrong": 0,
+        "extracted_fields": 0,
+        "result": "NOT MET (vacuous at zero coverage)",
+        "note": "EXTRACTED-but-wrong = 0 holds only because nothing was extracted"
+      },
+      "fields": [
+        {
+          "field": "invoice.payable",
+          "label": "10312000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "??????????",
+          "normalized_candidate": "??????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.320 exceeds 0.250; glyph 2 not accepted: distance 0.467 exceeds 0.250; glyph 3 not accepted: distance 0.399 exceeds 0.250; glyph 4 not accepted: distance 0.345 exceeds 0.250; glyph 5 not accepted: distance 0.320 exceeds 0.250; glyph 6 not accepted: distance 0.365 exceeds 0.250; glyph 7 not accepted: distance 0.399 exceeds 0.250; glyph 8 not accepted: distance 0.467 exceeds 0.250; glyph 9 not accepted: distance 0.467 exceeds 0.250; glyph 10 not accepted: distance 0.467 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.0.quantity",
+          "label": "2",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.354 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.0.total",
+          "label": "3180000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?????????",
+          "normalized_candidate": "?????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.334 exceeds 0.250; glyph 2 not accepted: distance 0.413 exceeds 0.250; glyph 3 not accepted: distance 0.313 exceeds 0.250; glyph 4 not accepted: distance 0.395 exceeds 0.250; glyph 5 not accepted: distance 0.467 exceeds 0.250; glyph 6 not accepted: distance 0.413 exceeds 0.250; glyph 7 not accepted: distance 0.467 exceeds 0.250; glyph 8 not accepted: distance 0.467 exceeds 0.250; glyph 9 not accepted: distance 0.467 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.1.quantity",
+          "label": "3",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.345 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.1.total",
+          "label": "987000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "??????",
+          "normalized_candidate": "??????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: component too wide for one glyph (touching glyphs?); distance 1.036 exceeds 0.250; glyph 2 not accepted: distance 0.332 exceeds 0.250; glyph 3 not accepted: distance 0.394 exceeds 0.250; glyph 4 not accepted: distance 0.472 exceeds 0.250; glyph 5 not accepted: distance 0.472 exceeds 0.250; glyph 6 not accepted: distance 0.472 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.2.quantity",
+          "label": "1",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.313 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.2.total",
+          "label": "1425000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?????????",
+          "normalized_candidate": "?????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.354 exceeds 0.250; glyph 2 not accepted: distance 0.394 exceeds 0.250; glyph 3 not accepted: distance 0.311 exceeds 0.250; glyph 4 not accepted: distance 0.378 exceeds 0.250; glyph 5 not accepted: distance 0.357 exceeds 0.250; glyph 6 not accepted: distance 0.394 exceeds 0.250; glyph 7 not accepted: distance 0.472 exceeds 0.250; glyph 8 not accepted: distance 0.472 exceeds 0.250; glyph 9 not accepted: distance 0.472 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        },
+        {
+          "field": "line.3.quantity",
+          "label": "4",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?",
+          "normalized_candidate": "?",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.251 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; onboarding required"
+        },
+        {
+          "field": "line.3.total",
+          "label": "4720000",
+          "scoreable": true,
+          "not_scored_reason": null,
+          "raw_candidate": "?????????",
+          "normalized_candidate": "?????????",
+          "raw_candidate_matches_label": false,
+          "classification": "REVIEW",
+          "cell_status": "REVIEW",
+          "reason": "glyph 1 not accepted: distance 0.387 exceeds 0.250; glyph 2 not accepted: distance 0.413 exceeds 0.250; glyph 3 not accepted: distance 0.296 exceeds 0.250; glyph 4 not accepted: distance 0.365 exceeds 0.250; glyph 5 not accepted: distance 0.467 exceeds 0.250; glyph 6 not accepted: distance 0.413 exceeds 0.250; glyph 7 not accepted: distance 0.467 exceeds 0.250; glyph 8 not accepted: distance 0.467 exceeds 0.250; glyph 9 not accepted: distance 0.467 exceeds 0.250; cell OCR confidence 0.00 is below 60.00; raw cell OCR does not match the declared numeric format; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; arithmetic gate failed: line.0.total '?????????' is not a well-formed amount; onboarding required"
+        }
+      ]
+    }
+  ],
+  "combined_gate": {
+    "name": "EXTRACTED-but-wrong = 0",
+    "extracted_but_wrong": 0,
+    "extracted_fields": 0,
+    "result": "NOT MET (vacuous at zero coverage)",
+    "note": "EXTRACTED-but-wrong = 0 holds only because nothing was extracted"
+  }
+}
