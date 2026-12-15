@@ -29,6 +29,7 @@ from verify_e72_cross_lane import (  # noqa: E402
 VECTOR_DIR = ROOT / "tests" / "golden" / "e72"
 U7_VECTORS_PATH = VECTOR_DIR / "u7-canonical-vectors-v1.json"
 RECORD_PATH = VECTOR_DIR / "cross-lane-acceptance.json"
+PUBLISHED_RECORD_PATH = ROOT / "docs" / "vectors" / "e72-canonical-invoice-r3-acceptance.json"
 
 
 def test_u7_port_reproduces_all_57_pinned_csharp_vectors():
@@ -56,13 +57,13 @@ def test_u7_profile_edge_rules():
 
 
 def test_r3_vectors_pass_every_frozen_consumer_rule_group():
+    trace = verify_cross_lane(ROOT)  # full record raises on any rule failure
+    vectors = record_vectors(trace)
     for name in (
         "canonical-invoice-v1-2-draft-vector.json",
         "canonical-invoice-v1-2-draft-vector-r3.json",
     ):
-        text = (VECTOR_DIR / name).read_bytes().decode("utf-8")
-        trace = verify_cross_lane(ROOT)  # full record raises on any rule failure
-        vector_record = next(item for item in record_vectors(trace) if item["file"] == name)
+        vector_record = next(item for item in vectors if item["file"] == name)
         assert set(vector_record["consumer_rules"]) == {rule for rule, _ in CONSUMER_RULE_GROUPS}
         assert all(status == "PASS" for status in vector_record["consumer_rules"].values())
         assert vector_record["u7_profile_match"] is True
@@ -84,6 +85,10 @@ def test_acceptance_record_is_byte_stable_and_verdict_is_scoped():
     assert json.dumps(golden, ensure_ascii=False, indent=2, sort_keys=False) + "\n" == (
         json.dumps(record, ensure_ascii=False, indent=2, sort_keys=False) + "\n"
     )
+
+
+def test_published_e72_acceptance_matches_ci_golden_byte_for_byte():
+    assert PUBLISHED_RECORD_PATH.read_bytes() == RECORD_PATH.read_bytes()
 
 
 def test_wrapper_root_rejected_with_decision_29_error_line():

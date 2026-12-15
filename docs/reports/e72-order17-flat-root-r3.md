@@ -2,7 +2,11 @@
 
 **Date:** 2026-10-12
 
-**Status:** R3 vector and local verification complete; cross-lane review pending. No tag was created and no remote review is claimed.
+**Status at original R3 run:** vector and local verification complete; cross-lane review pending. **Current fixture-parity status:** a later acceptance record is pinned in `docs/vectors/e72-canonical-invoice-r3-acceptance.json` and covered by CI; its scope is frozen C# consumer-rule trace plus shared U7-v1 byte-profile compatibility, not an independent C# or PHP lane countersignature, runtime test, or Cloud-ingest approval. No tag or external lane approval is claimed here.
+
+## Superseding parity-status note
+
+The later `e72.cross-lane-acceptance.v1` record has verdict `ACCEPT` for shared contract fixtures: the flat-root R2/R3 vectors pass the frozen C# consumer-rule trace, and all 57 pinned U7-v1 canonical-byte vectors replay without mismatch. `docs/vectors/e72-canonical-invoice-r3-acceptance.json` is the published copy; CI now requires it to remain byte-identical to `tests/golden/e72/cross-lane-acceptance.json`. This is executable Python parity evidence against pinned C# source and the shared PHP serialization profile. It does **not** claim that the PHP runtime or C# lane independently ran/countersigned this exact change, nor does it establish Cloud store/API ingestion, migration, or runtime approval. The original report below records what was known at the R3 run; its then-pending status and access limitation are historical, superseded by this narrower fixture-parity record.
 
 ## Vector
 
@@ -22,4 +26,4 @@ The C# lane's recorded verdict says the v1.2 draft addendum has no home in froze
 - `PYTHONPATH=src:scripts .venv/bin/python scripts/run_order16_harness.py` — **2089 passed in 193.88s**; E-72 verifier and synthetic E-74 hard gate passed.
 - Synthetic E-74 only: layout-1, layout-2, and layout-3 each `layout_match=1/1`, `numeric_exact=5/5`, `EXTRACTED-but-wrong=0`, `REVIEW/missing=0`. These metrics are not accuracy evidence for the three approved capture groups.
 
-A third C# review must be requested against the published R3 vector after it is available on the PR branch. PR #16 remains open/create-only; no merge, rebase, close, main push, or tag movement/deletion was performed.
+At the time of this R3 report, a third C# review was still to be requested after the vector became available on the PR branch, and PR #16 was open/create-only. This records the state of that run; the later fixture-parity acceptance above does not imply an independent lane countersignature or any PR merge, rebase, close, main push, or tag movement/deletion.
